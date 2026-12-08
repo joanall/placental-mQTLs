@@ -1,0 +1,198 @@
+EasyQC2 pipeline for TensorQTL mQTL summary stats
+# Steps:
+#   1) Read TensorQTL output (SNP–CpG pairs)
+#   2) Merge PLINK2 pvar info (CHR/POS/REF/ALT) onto each row
+#   3) File-level sanity QC
+#   4) Create CHARGE-style CPAID (alphabetical alleles)
+#   5) Merge HRC by CPAID + Harmonize alleles/effects (ADJUSTALLELES)
+#   6) Plots QC
+#   7) Write output
+
+
+################################################################################
+#                      Step 1: SET UP (DEFINE + EASYIN)                        #
+################################################################################
+
+DEFINE  --strSeparator TAB
+        --acolIn variant_id;phenotype_id;pval;b;b_se;af
+        --acolInClasses character;character;numeric;numeric;numeric;numeric
+        --acolNewName VARIANT;PROBE;P;BETA;SE;EAF
+        --pathOut ./results/4_EasyQC2_cohort_mQTLs
+
+EASYIN	--fileIn results/2_BiSC_mQTLs/mp/trans_mqtls_nocis_mp.tsv.gz
+		    --fileInShortName bisc_mp
+		    --fileInTag bisc_mp
+		    --astrSetNumCol N=427	
+		    
+EASYIN	--fileIn results/2_BiSC_mQTLs/cp/trans_mqtls_nocis_cp.tsv.gz
+		    --fileInShortName bisc_cp
+		    --fileInTag bisc_cp
+		    --astrSetNumCol N=427
+		    
+EASYIN	--fileIn results/2_BiSC_mQTLs/m/trans_mqtls_nocis_m.tsv.gz
+		    --fileInShortName bisc_m
+		    --fileInTag bisc_m
+		    --astrSetNumCol N=463	
+
+EASYIN	--fileIn results/2_BiSC_mQTLs/c/trans_mqtls_nocis_c.tsv.gz
+		    --fileInShortName bisc_c
+		    --fileInTag bisc_c
+		    --astrSetNumCol N=527
+		    
+################################################################################
+#                                  RUN                                         #
+################################################################################
+
+START EASYQC2
+
+################################################################################
+#                   Step 2: MERGE TensorQTL + PVAR                             #
+################################################################################
+# Note : - pvar has header "#CHROM" but EasyQC2 renames it to "CHROM" automatically.
+
+MERGE --colInMarker VARIANT
+		  --fileRef db/mp/BISC_GWAS_hrc1.1.s_r8_maf0.05_hwe0.05_yci_all_mp.pvar
+		  --strSeparator TAB
+		  --acolIn CHROM;POS;ID;REF;ALT
+      --acolInClasses integer;integer;character;character;character
+		  --colRefMarker ID
+		  --strTag pvar
+
+################################################################################
+#           Step 3: File-level QC (sanity + missing + MAF)                     #
+################################################################################
+
+
+## Sanity Checks
+CLEAN --rcdClean P<0|P>1 --strCleanName numDrop_invalid_P
+CLEAN --rcdClean abs(BETA)>=10 --strCleanName numDrop_invalid_BETA
+CLEAN --rcdClean SE<=0|SE==Inf|SE>=10 --strCleanName numDrop_invalid_SE
+CLEAN --rcdClean EAF<0|EAF>1 --strCleanName numDrop_invalid_EAF
+CLEAN --rcdClean EAF==0|EAF==1 --strCleanName numDrop_EAF_monomorph
+
+## Clean missing
+CLEAN --rcdClean is.na(P) --strCleanName numDrop_Missing_P
+CLEAN --rcdClean is.na(BETA) --strCleanName numDrop_Missing_BETA
+CLEAN --rcdClean is.na(SE) --strCleanName numDrop_Missing_SE
+CLEAN --rcdClean is.na(EAF) --strCleanName numDrop_Missing_EAF
+
+# MAF < 0.05
+CLEAN --rcdClean ifelse(EAF<0.5,EAF,1-EAF)<0.05 --strCleanName numDrop_lowMAF
+
+# Data reduction (optional)
+EDITCOL --rcdEditCol signif(EAF,4) --colEdit EAF
+EDITCOL --rcdEditCol signif(BETA,4) --colEdit BETA
+EDITCOL --rcdEditCol signif(SE,4) --colEdit SE
+EDITCOL --rcdEditCol signif(P,4) --colEdit P
+
+
+################################################################################
+#         Step 4: Create CHARGE-style CPAID (alphabetical alleles)             #
+################################################################################
+
+# Assumption: TensorQTL BETA/EAF are ALT-coded, so:
+#   EFFECT_ALLELE = ALT
+#   OTHER_ALLELE  = REF
+#
+# (We rename REF/ALT into EFFECT/OTHER for downstream EasyQC2 commands.)
+
+RENAMECOL --colInRename ALT --colOutRename EFFECT_ALLELE
+RENAMECOL --colInRename REF --colOutRename OTHER_ALLELE
+
+
+HARMONIZEALLELES  --colInA1 EFFECT_ALLELE
+                  --colInA2 OTHER_ALLELE
+
+# Create CPAID in results dataset:
+# CPAID = CHR:POS:A1_A2 where A1/A2 are alphabetical
+CREATECPAID --colInChr CHROM
+            --colInPos POS
+            --colInEA EFFECT_ALLELE
+            --colInOA OTHER_ALLELE
+            --acolInFreq EAF
+            --acolInBeta BETA
+            --strTag cpaid
+
+
+
+################################################################################
+#                     Step 5: Merge HRC + harmonize                            #
+################################################################################
+
+ # Merge HRC using CPAID on both sides
+MERGE   --colInMarker cpaid
+        --fileRef db/ref/HRC.r1-1.GRCh37.wgs.mac5.sites.CPAID.tab.gz
+        --acolIn CHROM;POS;ID;REF;ALT;AF;CPAID
+        --acolInClasses integer;integer;character;character;character;numeric;character
+        --strRefSuffix .ref
+        --colRefMarker CPAID
+
+
+# Align your alleles/effects to reference alleles
+ADJUSTALLELES    --colInA1 EFFECT_ALLELE
+                 --colInA2 OTHER_ALLELE
+                 --colInFreq EAF
+                 --colInBeta BETA
+                 --colRefA1 ALT.ref
+                 --colRefA2 REF.ref
+                 --blnMetalUseStrand 1
+                 --blnRemoveMismatch 1
+                 --blnRemoveInvalid 1
+                 
+
+################################################################################
+#                       Step 6:  QC PLOTs                                      #
+################################################################################
+
+
+CALCULATE --rcdCalc max(N,na.rm=T) --strCalcName NMAX
+
+PZPLOT  --colBeta BETA
+        --colSe SE
+        --colPval P
+
+AFCHECK --colInFreq EAF
+		--colRefFreq AF.ref
+		--numLimOutlier 0.2
+ 		--blnPlotAll 1
+ 		--blnWriteOutlier 1
+
+#GC  --colPval P
+#    --blnSuppressCorrection 1
+
+#RPLOT   --rcdRPlotX NMAX
+#        --rcdRPlotY Lambda.P.GC
+#        --arcdAdd2Plot abline(h=1,col='orange');abline(h=1.1,col='red')
+#        --strPlotName GC-PLOT
+
+################################################################################
+#                       Step 7: FINAL OUTPUT                                   #
+################################################################################
+
+REMOVECOL --colRemove CHROM.ref
+REMOVECOL --colRemove POS.ref
+REMOVECOL --colRemove ID.ref
+REMOVECOL --colRemove ALT.ref
+REMOVECOL --colRemove REF.ref
+REMOVECOL --colRemove AF.ref
+
+# Create unique QTL id = CpG + variant id string (your original VARIANT)
+EDITCOL    --rcdEditCol paste(PROBE, cpaid, sep="_") --colEdit VARIANT
+RENAMECOL  --colInRename VARIANT --colOutRename QTL
+
+# Remove columns you don’t want in the final output (adjust as needed)
+REMOVECOL --colRemove PROBE
+REMOVECOL --colRemove cpaid
+
+WRITE   --strMode txt
+        --strPrefix CLEANED
+        --strSep TAB
+        --strMissing NA
+        
+################################################################################                 
+
+STOP EASYQC2   
+
+################################################################################
+#                                 END                                          #
+################################################################################

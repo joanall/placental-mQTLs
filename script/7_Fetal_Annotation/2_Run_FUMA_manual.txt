@@ -1,0 +1,138 @@
+#==============================================================================#
+# Title: Fetal trans and maternal placental DNA methylation quantitative trait loci (mQTLs)
+# Code Author: Joana Llauradó, Mariona Bustamante
+# Contact: joana.llaurado@isglobal.org
+# Created: November 2025, Updated December 2026
+#==============================================================================#
+
+# [DESCRIPTION]: Instructions to run the SNP annotation of the suggestive fetal
+# SNPs (cp) in the FUMA web server (SNP2GENE; https://fuma.ctglab.nl/), by hand.
+# Same settings as the maternal set (2_Run_FUMA_manual, maternal), so the
+# results can be compared. The SNPs are split by chromosome into 4 parts
+# (script 1): one FUMA job per part, all with exactly the same settings.
+
+# [INPUT]: FUMA input, one file per part (tab-separated, gzipped), from script 1:
+# - results/7_Fetal_Annotation/1_fuma_input_fetal/fuma_input_fetal_sug_part1.txt.gz
+# - results/7_Fetal_Annotation/1_fuma_input_fetal/fuma_input_fetal_sug_part2.txt.gz
+# - results/7_Fetal_Annotation/1_fuma_input_fetal/fuma_input_fetal_sug_part3.txt.gz
+# - results/7_Fetal_Annotation/1_fuma_input_fetal/fuma_input_fetal_sug_part4.txt.gz
+#   (chromosomes and number of SNPs per part: fuma_input_fetal_sug_parts.txt)
+
+# [OUTPUT]: results/7_Fetal_Annotation/2_fuma_output_fetal/part{1-4}/: the full
+# FUMA download of each job. The next script (3_Get_SNP_Anno_Fetal.R) uses
+# snps.txt and leadSNPs.txt of the 4 parts.
+
+#==============================================================================#
+# Start
+#==============================================================================#
+
+1. Open the FUMA web server in your browser: https://fuma.ctglab.nl/
+2. Log in (same account as the maternal job).
+3. Click "SNP2GENE" (top left).
+
+#==============================================================================#
+# Parameters & Submit (repeat for each part, 1 to 4)
+#==============================================================================#
+
+0. Job configuration:
+   - Load settings from previous job: mqtl_mat_sug (maternal job), so all the
+     settings below are the same; check them anyway before submitting
+   - Title of job submission: mqtl_fetal_sug_part1 (part2, part3, part4)
+
+1. Upload input files
+   - results/7_Fetal_Annotation/1_fuma_input_fetal/fuma_input_fetal_sug_part1.txt.gz
+     (part2, part3, part4)
+
+   - Is your input file GRCh38? Leave unticked (positions are GRCh37/hg19).
+   - Only running FLAMES afterwards? Leave unticked.
+
+   - GWAS summary statistics file columns (optional, but filled in to be safe):
+       - Chromosome:        CHR
+       - Position:          POS
+       - rsID:              (empty; FUMA assigns rsIDs from chromosome and position)
+       - P-value:           P
+       - Effect allele:     A1
+       - Non-effect allele: A2
+       - OR:                (empty; effect sizes are given as BETA)
+       - Beta:              BETA
+       - SE:                SE
+
+   - Pre-defined lead SNPs: none
+   - Identify additional independent lead SNPs: only available with pre-defined lead SNPs
+   - Pre-defined genomic regions: none
+
+2. Parameters for lead SNPs and candidate SNPs identification
+   - Sample size: column N (764 for all SNPs: cp, 427 BiSC + 337 INMA). With
+     MAGMA off, N does not affect lead SNPs, loci or gene mapping.
+   - Maximum P-value of lead SNPs:                    5e-8
+   - Maximum P-value cutoff (candidate SNPs):         0.05
+   - r2 threshold to define independent signif. SNPs: 0.6
+   - 2nd r2 threshold to define lead SNPs:            0.1
+   - Reference panel:                                 1000G Phase3, population ALL
+   - Include variants in reference panel:             Yes (snps.txt also has
+                                                      reference-panel SNPs; they
+                                                      are removed in script 3)
+   - Minimum MAF:                                     0
+   - Maximum distance between LD blocks to merge:     250 kb
+
+3. Parameters for gene mapping
+   3.1 Positional mapping: ON
+       - Maximum distance: 10 kb
+       - Functional annotation filters: none (CADD 0, no RegulomeDB or chromatin
+         state filters)
+
+   3.2 eQTL mapping: ON
+       - Tissues: all datasets (all GTEx v6/v7/v8, eQTLGen, eQTL Catalogue,
+         BIOS, BloodeQTL, DICE, scRNA eQTLs, brain sets, ...)
+       - Only significant SNP-gene pairs: Yes
+       - Functional annotation filters: none
+       - xQTL mapping: OFF
+
+   3.3 Chromatin interaction mapping: ON
+       - Built-in data: all (Hi-C GSE87112, Giusti-Rodriguez 2019, PsychENCODE,
+         FANTOM5 enhancer-promoter links)
+       - Custom files: none
+       - FDR threshold: 1e-6
+       - Promoter region window: 250 bp upstream to 500 bp downstream of the TSS
+       - Roadmap epigenomes for annotation: all
+       - Enhancer / promoter filters: off
+
+4. MHC region
+   - Exclude MHC region: Yes, from annotations only ("annot"), default region
+     (MHC SNPs get no FUMA annotation; they become manual loci in script 3)
+
+5. MAGMA analysis: OFF
+
+6. Click "Submit Job". FUMA sends an e-mail when each job is done.
+   The 4 jobs can be submitted one after the other; each took ~1.5 h
+   (a single job with all 159,047 SNPs hit FUMA's 8 h limit, job 790580).
+
+#==============================================================================#
+# Download results (for each part)
+#==============================================================================#
+
+1. Go to "SNP2GENE" > "My Jobs" and open the job mqtl_fetal_sug_part1 (2, 3, 4).
+2. In the "Results" tab, click "Download" and select all result files.
+3. Unzip into: results/7_Fetal_Annotation/2_fuma_output_fetal/part1/ (part2, part3, part4)
+4. Record here the job IDs and the date of the run:
+
+   Old input (409 P = 0 set to 1e-300, other P < 1e-300 not capped), 2026-11-27:
+   - part1: 790768   - part2: 790767   - part3: 790769   - part4: 790770
+     (used for now to continue with script 3; to be replaced)
+
+   New input (script 1, December 2026: 809 P < 1e-300 capped, ordered by |z|):
+   - part1: ____     - part2: ____     - part3: ____     - part4: ____
+   - Date: ____
+
+5. Keep params.config of each job (in the download): it is the record of the
+   exact settings. Check that the 4 parts have the same settings as each other
+   and as the maternal job (mqtl_mat_sug): same / differences: ____
+
+#==============================================================================#
+# Notes
+#==============================================================================#
+# - Locus numbers (GenomicLocus) restart at 1 in each part: script 3 renumbers
+#   them before combining the 4 outputs (also in leadSNPs.txt).
+# - Old jobs: loci and gene mapping are the same as with the new input; only the
+#   lead SNPs can differ, in the loci with capped SNPs (see
+#   table(fuma_fet_part[capped]) in script 1).

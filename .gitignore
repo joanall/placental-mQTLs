@@ -1,0 +1,21 @@
+# Ignore everything by default
+*
+# Allow git to look inside folders
+!*/
+
+# Code and docs to track
+!script/**/*.R
+!script/**/*.py
+!script/**/*.sh
+!script/**/*.ecf
+!script/**/2_Run_FUMA_manual.txt
+!.gitignore
+!README.md
+!**/README.md
+
+# Folders never tracked
+@eaDir/
+script/archive/
+script/archive_code_22092026/
+script/ref_code_inma/
+archive*/

@@ -1,0 +1,119 @@
+#==============================================================================#
+# Title: Fetal trans and maternal placental DNA methylation quantitative trait loci (mQTLs)
+# Code Author: Joana Llauradó, Mariona Bustamante
+# Contact: joana.llaurado@isglobal.org
+# Created: November 2025, Updated December 2026
+#==============================================================================#
+
+# [DESCRIPTION]: Instructions to run the SNP annotation of the suggestive maternal
+# SNPs in the FUMA web server (SNP2GENE; https://fuma.ctglab.nl/), by hand.
+# Use the same settings for the fetal set so the results can be compared.
+
+# [INPUT]: FUMA input, one row per SNP (tab-separated, gzipped), from script 1:
+# - results/7_Maternal_Annotation/1_fuma_input_maternal/fuma_input_maternal_sug.txt.gz
+
+# [OUTPUT]: results/7_Maternal_Annotation/2_fuma_output_maternal/: the full FUMA
+# download. The next script (3_Get_SNP_Anno_Maternal.R) uses snps.txt and leadSNPs.txt.
+
+#==============================================================================#
+# Start
+#==============================================================================#
+
+1. Open the FUMA web server in your browser: https://fuma.ctglab.nl/
+2. Create an account and log in.
+3. Click "SNP2GENE" (top left).
+
+#==============================================================================#
+# Parameters & Submit
+#==============================================================================#
+
+0. Job configuration:
+   - Load settings from previous job: None
+   - Title of job submission: mqtl_mat_sug (fetal set: mqtl_fetal_sug)
+
+1. Upload input files
+   - results/7_Maternal_Annotation/1_fuma_input_maternal/fuma_input_maternal_sug.txt.gz
+
+   - Is your input file GRCh38? Leave unticked (positions are GRCh37/hg19).
+   - Only running FLAMES afterwards? Leave unticked.
+
+   - GWAS summary statistics file columns (optional, but filled in to be safe):
+       - Chromosome:        CHR
+       - Position:          POS
+       - rsID:              (empty; FUMA assigns rsIDs from chromosome and position)
+       - P-value:           P
+       - Effect allele:     A1
+       - Non-effect allele: A2
+       - OR:                (empty; effect sizes are given as BETA)
+       - Beta:              BETA
+       - SE:                SE
+
+   - Pre-defined lead SNPs: none
+   - Identify additional independent lead SNPs: only available with pre-defined lead SNPs
+   - Pre-defined genomic regions: none
+
+2. Parameters for lead SNPs and candidate SNPs identification
+   - Sample size: column N (864 for SNPs with all-mothers statistics, 764 for
+     SNPs with paired-mothers statistics). Mariona used a fixed N = 864; with
+     MAGMA off, N does not affect lead SNPs, loci or gene mapping.
+   - Maximum P-value of lead SNPs:                    5e-8
+   - Maximum P-value cutoff (candidate SNPs):         0.05
+   - r2 threshold to define independent signif. SNPs: 0.6
+   - 2nd r2 threshold to define lead SNPs:            0.1
+   - Reference panel:                                 1000G Phase3, population ALL
+   - Include variants in reference panel:             Yes (this is why snps.txt
+                                                      also has reference-panel SNPs,
+                                                      101,373 rows; they are removed
+                                                      in script 3)
+   - Minimum MAF:                                     0
+   - Maximum distance between LD blocks to merge:     250 kb
+
+3. Parameters for gene mapping
+   3.1 Positional mapping: ON
+       - Maximum distance: 10 kb
+       - Functional annotation filters: none (CADD 0, no RegulomeDB or chromatin
+         state filters)
+
+   3.2 eQTL mapping: ON
+       - Tissues: all datasets (all GTEx v6/v7/v8, eQTLGen, eQTL Catalogue,
+         BIOS, BloodeQTL, DICE, scRNA eQTLs, brain sets, ...)
+       - Only significant SNP-gene pairs: Yes
+       - Functional annotation filters: none
+       - xQTL mapping: OFF
+
+   3.3 Chromatin interaction mapping: ON
+       - Built-in data: all (Hi-C GSE87112, Giusti-Rodriguez 2019, PsychENCODE,
+         FANTOM5 enhancer-promoter links)
+       - Custom files: none
+       - FDR threshold: 1e-6
+       - Promoter region window: 250 bp upstream to 500 bp downstream of the TSS
+       - Roadmap epigenomes for annotation: all
+       - Enhancer / promoter filters: off
+
+4. MHC region
+   - Exclude MHC region: Yes, from annotations only ("annot"), default region
+     (MHC SNPs get no FUMA annotation; they become manual loci in script 3)
+
+5. MAGMA analysis: OFF
+
+6. Click "Submit Job". FUMA sends an e-mail when the job is done.
+
+#==============================================================================#
+# Download results
+#==============================================================================#
+
+1. Go to "SNP2GENE" > "My Jobs" and open the job mqtl_mat_sug.
+2. In the "Results" tab, click "Download" and select all result files.
+3. Unzip into: results/7_Maternal_Annotation/2_fuma_output_maternal/
+4. Record here the job ID and the date of the run:
+   - Job ID:
+   - Date:
+5. Keep params.config (in the download): it is the record of the exact settings.
+   Checked against Mariona's job 769242: same / differences: ____
+
+#==============================================================================#
+# To ask MB
+#==============================================================================#
+# - m first or mp first (see Note 1, script 1). SNPs given an m P-value > 5e-8
+#   cannot be lead SNPs or define a locus: sum(fuma_mat$P > 5e-8) in script 1.
+# - N: column N (864 / 764) here vs fixed N = 864 in her run (only matters for MAGMA).
