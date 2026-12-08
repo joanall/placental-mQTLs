@@ -33,10 +33,14 @@ dir_in  <- "results/9_Downstream_True_Maternal/1_loci_genes"
 dir_out <- "results/9_Downstream_True_Maternal/2_gene_function"
 dir.create(dir_out, recursive = TRUE, showWarnings = FALSE)
 
-# Needs internet access (stops here if UniProt cannot be reached)
-uniprot_ok <- !is.null(tryCatch(readLines("https://rest.uniprot.org", n = 1, warn = FALSE),
-                                error = function(e) NULL))
-if (!uniprot_ok) stop("UniProt cannot be reached: run this script on a node with internet access")
+# Needs internet access: test query for one gene (LEP); stops here if it fails.
+# (The bare address https://rest.uniprot.org can answer 403 even when queries work.)
+test_url <- paste0("https://rest.uniprot.org/uniprotkb/search?format=tsv&fields=accession&size=1",
+                   "&query=", URLencode("gene_exact:LEP AND organism_id:9606", reserved = TRUE))
+test_res <- tryCatch(read.delim(test_url), error = function(e) NULL)
+if (is.null(test_res) || nrow(test_res) == 0) {
+  stop("UniProt query failed: run this script on a node with internet access")
+}
 
 #==============================================================================#----
 # Load data                                                                    #----
