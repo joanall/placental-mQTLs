@@ -5,46 +5,55 @@
 # Created: December 2026
 #==============================================================================#
 
-# [DESCRIPTION]: Genes at the maternal loci (SNP side) of the final true
-# maternal mQTLs (step 8, script 11; definition S4: maternal adjusted P < 1e-8,
-# fetal adjusted P >= 0.05, same direction in BiSC and INMA, Q P >= 0.05), and
-# their function. These are trans mQTLs, so a maternal mechanism would act
-# through genes at the maternal variant, not at the CpG.
-#   1. Locus table: one row per maternal locus (FUMA or manual locus, step 7),
-#      with boundaries from all locus SNPs, true maternal SNPs, lead SNPs,
-#      target CpGs and their genes, and the strongest maternal meta P-value
+# [DESCRIPTION]: Maternal loci (SNP side) of the final true maternal mQTLs
+# (step 8, script 11; definition S4: maternal adjusted P < 1e-8, fetal adjusted
+# P >= 0.05, same direction in BiSC and INMA, Q P >= 0.05), the genes at each
+# locus, and a circos plot of the maternal loci and their target CpGs. These
+# are trans mQTLs, so a maternal mechanism would act through genes at the
+# maternal variant, not at the CpG.
+#   1. Locus table: one row per maternal locus (FUMA or manual locus, step 7).
+#      Boundaries:
+#      - FUMA loci: start / end of the genomic risk locus in FUMA
+#        (GenomicRiskLoci.txt): all SNPs in LD (r2 >= 0.6) with the
+#        independent significant SNPs, including reference panel SNPs
+#      - manual loci: first and last position of our suggestive SNPs of the
+#        locus (no FUMA boundaries)
+#      plus true maternal SNPs, lead SNPs, target CpGs and their genes, and
+#      the strongest maternal meta P-value
 #   2. Genes per locus:
 #      - nearest:  FUMA nearest gene of the true maternal SNPs (snp_gene_mat)
 #      - in_locus: genes overlapping the locus +/- flank (hg19 UCSC genes),
 #                  with their distance to the locus (0 = inside the locus)
-#   3. Function of each gene from UniProt (reviewed human entries): protein
-#      name, function summary, GO biological process; keyword flags for
-#      appetite / energy balance, metabolism and pregnancy / placenta; link to
-#      the Human Protein Atlas to read each gene
+#   3. Circos plot: one link per maternal locus -> target CpG, coloured by the
+#      direction of the maternal effect on DNAm
+# Gene function (UniProt) is added in script 2.
 # Gene position does not show regulation: check genes of interest with eQTL /
 # chromatin-interaction mapping (FUMA) or GTEx before concluding.
 
 # [INPUT]:
 #   - results/8_Maternal_mQTLs/true_mat_mqtls_meta.rds (step 8, script 11)
-#   - results/7_Maternal_Annotation/3_snp_annot_maternal/snp_annot_maternal_sug.rds
+#   - results/7_Maternal_Annotation/3_snp_annot_maternal/snp_annot_maternal_sug.rds (step 7)
+#   - results/7_Maternal_Annotation/2_fuma_output_maternal/GenomicRiskLoci.txt (FUMA)
 #   - TxDb.Hsapiens.UCSC.hg19.knownGene, org.Hs.eg.db
 
-# [OUTPUT]: in results/9_Downstream_True_Maternal/1_snp_genes/:
-#   - loci_true_maternal.csv     : one row per maternal locus
-#   - genes_snp_true_maternal.csv : one row per gene x locus, with function,
-#                                   flags and HPA link
+# [OUTPUT]: in results/9_Downstream_True_Maternal/1_loci_genes/:
+#   - loci_true_maternal.csv       : one row per maternal locus
+#   - genes_loci_true_maternal.csv : one row per gene x locus (source, distance)
+#   - circos_true_maternal.png / .pdf
 
 #==============================================================================#----
 # SET UP                                                                       #----
 #==============================================================================#----
-source("script/00_template_plot.R")
+source("script/00_template_plot.R")                # col_dnam_dir
 suppressPackageStartupMessages({
   library(GenomicRanges)
   library(TxDb.Hsapiens.UCSC.hg19.knownGene)
   library(org.Hs.eg.db)
+  library(circlize)
 })
 
-dir_out <- "results/9_Downstream_True_Maternal/1_snp_genes"
+dir_fuma <- "results/7_Maternal_Annotation/2_fuma_output_maternal"
+dir_out  <- "results/9_Downstream_True_Maternal/1_loci_genes"
 dir.create(dir_out, recursive = TRUE, showWarnings = FALSE)
 
 flank <- 50e3        # bp added on each side of the locus for in_locus genes
@@ -54,14 +63,17 @@ flank <- 50e3        # bp added on each side of the locus for in_locus genes
 #==============================================================================#----
 true_mat_meta <- readRDS("results/8_Maternal_mQTLs/true_mat_mqtls_meta.rds")
 snp_annot     <- readRDS("results/7_Maternal_Annotation/3_snp_annot_maternal/snp_annot_maternal_sug.rds")
-nrow(true_mat_meta)                                # 84 mQTLs (S4)
-length(unique(true_mat_meta$CpG))                  # 15 CpGs
-stopifnot(!anyNA(true_mat_meta$snp_locus_mat))
+fuma_loci     <- read.delim(file.path(dir_fuma, "GenomicRiskLoci.txt"))
+nrow(true_mat_meta)                                # true maternal mQTLs (S4)
+length(unique(true_mat_meta$CpG))                  # CpGs
+stopifnot(!anyNA(true_mat_meta$snp_locus_mat),
+          all(c("GenomicLocus", "chr", "start", "end") %in% colnames(fuma_loci)))
 
 true_mat_meta$snp_locus_mat <- as.character(true_mat_meta$snp_locus_mat)
 snp_annot$snp_locus         <- as.character(snp_annot$snp_locus)
+fuma_loci$GenomicLocus      <- as.character(fuma_loci$GenomicLocus)
 loci_ids <- sort(unique(true_mat_meta$snp_locus_mat))
-length(loci_ids)                                   # 13 loci
+length(loci_ids)                                   # maternal loci
 stopifnot(all(loci_ids %in% snp_annot$snp_locus))
 
 #==============================================================================#----
@@ -75,12 +87,12 @@ collapse <- function(x) paste(sort(unique(x[!is.na(x) & x != ""])), collapse = "
 
 loci <- do.call(rbind, lapply(loci_ids, function(l) {
   tm       <- true_mat_meta[true_mat_meta$snp_locus_mat == l, ]
-  all_snps <- snp_annot[snp_annot$snp_locus == l, ]          # all locus SNPs (step 7)
+  all_snps <- snp_annot[snp_annot$snp_locus == l, ]          # our suggestive SNPs of the locus (step 7)
   data.frame(locus           = l,
              ano_type        = unique(all_snps$ano_type)[1],  # fuma / manual
              chr             = unique(all_snps$snp_chr)[1],
-             start           = min(all_snps$snp_pos),
-             end             = max(all_snps$snp_pos),
+             snp_start       = min(all_snps$snp_pos),         # span of our SNPs
+             snp_end         = max(all_snps$snp_pos),
              n_snp_locus     = nrow(all_snps),
              n_snp_true      = length(unique(tm$snp_key)),
              lead_snps       = collapse(tm$snp_lead_mat),
@@ -91,12 +103,26 @@ loci <- do.call(rbind, lapply(loci_ids, function(l) {
              min_pval_lm_mat = min(tm$pval_lm_mat))
 }))
 stopifnot(nrow(loci) == length(loci_ids), !anyNA(loci$chr))
-loci$size_kb <- round((loci$end - loci$start) / 1e3, 1)
+
+# 1.1 Boundaries: FUMA genomic risk locus for FUMA loci, span of our SNPs for manual loci
+is_fuma <- loci$ano_type == "fuma"
+stopifnot(all(loci$locus[is_fuma] %in% fuma_loci$GenomicLocus))
+fuma_match <- match(loci$locus, fuma_loci$GenomicLocus)
+loci$start <- ifelse(is_fuma, fuma_loci$start[fuma_match], loci$snp_start)
+loci$end   <- ifelse(is_fuma, fuma_loci$end[fuma_match],   loci$snp_end)
+loci$boundary_source <- ifelse(is_fuma, "fuma_locus", "snp_span")
+
+# Checks: same chromosome as FUMA, and FUMA locus contains all our SNPs of the locus
+stopifnot(all(as.character(fuma_loci$chr[fuma_match[is_fuma]]) == as.character(loci$chr[is_fuma])),
+          all(loci$start <= loci$snp_start), all(loci$end >= loci$snp_end))
+
+loci$size_kb     <- round((loci$end - loci$start) / 1e3, 1)
+loci$snp_size_kb <- round((loci$snp_end - loci$snp_start) / 1e3, 1)
 loci <- loci[order(loci$min_pval_lm_mat), ]
 table(loci$ano_type)                               # FUMA and manual loci
-summary(loci$size_kb)
+summary(loci$size_kb)                              # FUMA boundaries
+summary(loci$snp_size_kb)                          # span of our SNPs (previous definition)
 table(loci$n_cpg)                                  # loci targeting several CpGs (hubs)
-# 
 
 #==============================================================================#----
 # 2. Genes per locus                                                           #----
@@ -137,84 +163,26 @@ table(genes_loc$source)                            # nearest only = outside locu
 length(unique(genes_loc$gene))
 setdiff(loci$locus, genes_loc$locus)               # loci without any gene (gene deserts)
 
-#==============================================================================#----
-# 3. Function from UniProt and flags                                           #----
-#==============================================================================#----
-# Needs internet access (check: should return TRUE)
-!is.null(tryCatch(readLines("https://rest.uniprot.org", n = 1), error = function(e) NULL))
-
-get_uniprot <- function(gene) {
-  q <- paste0("gene_exact:", gene, " AND organism_id:9606 AND reviewed:true")
-  u <- paste0("https://rest.uniprot.org/uniprotkb/search?format=tsv",
-              "&fields=accession,gene_primary,protein_name,cc_function,go_p",
-              "&query=", URLencode(q, reserved = TRUE))
-  res <- tryCatch(read.delim(u, quote = "", fill = TRUE, check.names = FALSE),
-                  error = function(e) NULL)
-  if (is.null(res) || nrow(res) == 0) {
-    return(data.frame(gene = gene, uniprot = NA, gene_uniprot = NA, protein_name = NA,
-                      function_uniprot = NA, go_bp = NA))
-  }
-  res <- res[order(res[, 2] != gene), ]            # entry with this primary gene name first
-  data.frame(gene = gene, uniprot = res[1, 1], gene_uniprot = res[1, 2],
-             protein_name = res[1, 3], function_uniprot = res[1, 4], go_bp = res[1, 5])
-}
-
-genes_u  <- sort(unique(genes_loc$gene))
-fun_list <- vector("list", length(genes_u))
-for (i in seq_along(genes_u)) {
-  fun_list[[i]] <- get_uniprot(genes_u[i])
-  Sys.sleep(0.2)
-}
-fun_tab <- do.call(rbind, fun_list)
-sum(is.na(fun_tab$uniprot))                        # non-coding genes, pseudogenes, antisense
-fun_tab$gene[is.na(fun_tab$uniprot)]
-
-kw_appetite  <- "appetite|food intake|feeding|satiety|hunger|\\beating|energy homeostasis|energy balance|leptin|melanocortin|obesity|body weight"
-kw_metabol   <- "insulin|glucose homeostasis|lipid metabolism|adipo"
-kw_pregnancy <- "pregnan|placent|trophoblast|decidua|lactation"
-txt <- tolower(paste(fun_tab$function_uniprot, fun_tab$go_bp))
-fun_tab$flag_appetite  <- grepl(kw_appetite,  txt, perl = TRUE)
-fun_tab$flag_metabol   <- grepl(kw_metabol,   txt, perl = TRUE)
-fun_tab$flag_pregnancy <- grepl(kw_pregnancy, txt, perl = TRUE)
-fun_tab$hpa_link       <- paste0("https://www.proteinatlas.org/search/", fun_tab$gene)
-colSums(fun_tab[, c("flag_appetite", "flag_metabol", "flag_pregnancy")])
-
-genes_res <- merge(genes_loc, fun_tab, by = "gene", all.x = TRUE)
-genes_res <- merge(genes_res, loci[, c("locus", "chr", "start", "end", "lead_snps", "n_cpg",
-                                       "cpgs", "cpg_genes", "min_pval_lm_mat")], by = "locus")
-stopifnot(nrow(genes_res) == nrow(genes_loc))
-# Sorted by locus (strongest maternal P first), then inside-locus genes first
-genes_res <- genes_res[order(genes_res$min_pval_lm_mat, is.na(genes_res$dist_kb), genes_res$dist_kb), ]
+# 2.4 Add locus information; sorted by locus (strongest maternal P first), then
+#     inside-locus genes first
+genes_loc <- merge(genes_loc, loci[, c("locus", "ano_type", "chr", "start", "end", "boundary_source",
+                                       "lead_snps", "n_cpg", "cpgs", "cpg_genes", "min_pval_lm_mat")],
+                   by = "locus")
+genes_loc <- genes_loc[order(genes_loc$min_pval_lm_mat, is.na(genes_loc$dist_kb), genes_loc$dist_kb), ]
+rownames(genes_loc) <- NULL
 
 # Genes at each locus, one line per locus
-gene_list <- tapply(genes_res$gene, genes_res$locus, function(x) paste(unique(x), collapse = ", "))
+gene_list <- tapply(genes_loc$gene, genes_loc$locus, function(x) paste(unique(x), collapse = ", "))
 data.frame(locus = loci$locus, chr = loci$chr, cpg_genes = loci$cpg_genes,
-           snp_genes = gene_list[loci$locus], row.names = NULL)
+           snp_genes = as.vector(gene_list[loci$locus]), row.names = NULL)
 
-write.csv(loci, file.path(dir_out, "loci_true_maternal.csv"), row.names = FALSE)
-write.csv(genes_res, file.path(dir_out, "genes_snp_true_maternal.csv"), row.names = FALSE)
-
-# locus ano_type chr     start       end n_snp_locus n_snp_true           lead_snps n_cpg                             cpgs cpg_genes  nearest_genes min_pval_lm_mat size_kb
-# 9    536     fuma  20  44964266  45115610          12         12 rs10154015;rs467245     3 cg01483656;cg06238316;cg09352518    ZNF714 SLC35C2;ZNF840        1.65e-11   151.3
-# 8     47     fuma   2  18032792  18032792           1          1          rs12465254     1                       cg21637826      TBCD          KCNS3        2.57e-10     0.0
-# 12    80     fuma   2 234991482 234999374           7          6            rs250958     1                       cg00949755  CYB561D1           SPP2        2.63e-10     7.9
-# 6    382     fuma  12 129729502 129729502           1          1          rs10847811     1                       cg06531870                 TMEM132D        3.08e-10     0.0
-# 10   565     fuma  22  50149159  51064915         277          1           rs6151419     1                       cg15010883   ANKRD11           ARSA        3.32e-10   915.8
-# 2    168     fuma   5 168309626 168309626           1          1           rs2938774     1                       cg08106392    CAMK2B          SLIT3        9.54e-10     0.0
-# 5    318     fuma  10  44437232  44437232           1          1           rs2863230     1                       cg04727865    HOXC13      LINC00841        1.39e-09     0.0
-# 4    220     fuma   7  27612752  27638695          28         28           rs7806605     1                       cg10047458                   HIBADH        1.78e-09    25.9
-# 11    78     fuma   2 227880543 227883910           5          5          rs13393894     1                       cg17149422                   COL4A4        2.91e-09     3.4
-# 7    441     fuma  16   9771275   9795522           9          3           rs1420048     1                       cg16153549             RP11-297M9.1        3.19e-09    24.2
-# 13    87     fuma   3   2677700   2684314           7          2           rs9866315     1                       cg03475216                    CNTN4        3.51e-09     6.6
-# 1     13     fuma   1  57663192  57664972           5          4            rs522782     1                       cg14343878 LOC284395           DAB1        4.27e-09     1.8
-# 3    192     fuma   6  88571289  88571289           1          1          rs77565838     1                       cg18815657   FAM169A     AL138919.1        5.61e-09     0.0
+write.csv(loci,      file.path(dir_out, "loci_true_maternal.csv"),       row.names = FALSE)
+write.csv(genes_loc, file.path(dir_out, "genes_loci_true_maternal.csv"), row.names = FALSE)
 
 #==============================================================================#----
-# 4. Circos plot: maternal loci -> target CpGs                                 #----
+# 3. Circos plot: maternal loci -> target CpGs                                 #----
 #==============================================================================#----
-library(circlize)
-
-# 4.1 One link per locus-CpG pair, drawn from its strongest SNP
+# 3.1 One link per locus-CpG pair, drawn from its strongest SNP
 pairs <- true_mat_meta[order(true_mat_meta$pval_lm_mat), ]
 pairs$pair <- paste(pairs$snp_locus_mat, pairs$CpG, sep = "_")
 pairs <- pairs[!duplicated(pairs$pair), ]
@@ -234,7 +202,7 @@ col_up   <- col_dnam_dir[["hyper"]]                # higher DNAm
 col_down <- col_dnam_dir[["hypo"]]                 # lower DNAm
 link_col <- ifelse(pairs$coef_lm_mat > 0, col_up, col_down)
 
-# 4.2 Labels: SNP-side gene at each locus (FUMA nearest gene, else the locus ID)
+# 3.2 Labels: SNP-side gene at each locus (FUMA nearest gene, else the locus ID)
 #     and CpG gene at each CpG (else the CpG ID)
 first_gene <- function(x) sub("[;:,].*", "", x)
 snp_gene_lab <- first_gene(loci$nearest_genes)
@@ -253,8 +221,7 @@ lab_cpg <- data.frame(chr = paste0("chr", cpg_u$cpg_chr), start = cpg_u$cpg_pos,
 
 lab_all <- rbind(lab_snp, lab_cpg)
 
-# 4.3 Draw
-# 4.3 Draw
+# 3.3 Draw
 draw_circos <- function() {
   circos.clear()
   circos.par(start.degree = 90, gap.degree = 1.5, track.margin = c(0.005, 0.005))
@@ -292,10 +259,8 @@ save_circos <- function(file) {
   draw_circos()
 }
 
-while (!is.null(dev.list())) dev.off()             # close any device left open by the failed run
 save_circos(file.path(dir_out, "circos_true_maternal.png"))
 save_circos(file.path(dir_out, "circos_true_maternal.pdf"))
-
 
 #==============================================================================#----
 # END OF SCRIPT                                                                #----
