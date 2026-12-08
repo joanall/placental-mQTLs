@@ -1,26 +1,21 @@
 #==============================================================================#
-#                                                                              #
-#                 Maternal Genetic Effects on placental DNAm                   #
-#                     Joana Llauradó , Mariona Bustamante                      #
-#                      Itziar Gonzalez, Nora Fernandez                         #
-#                              March 2026                                      #
-#                                                                              #
-#                     Get Shared mQTLs trans-transgenome                       #                                                                              
+# Title: Fetal trans and maternal placental DNA methylation quantitative trait loci (mQTLs)
+# Maintainer: Joana Llauradó
+# Adapted Code From: Itziar Gonzalez, Nora Fernandez
+# Contact: joana.llaurado@isglobal.org
+# Created: November 2025, Updated September 2026                              
 #==============================================================================#
-# [PROJECT]: Go to README.md
 
-# [DESCRIPTION]:  
-# Adapted from 06_trans_transgenome_summary script by Itziar&Nora
-
+# [DESCRIPTION]:Get a quikc overlview of prelimianry possible mQLTs fetal and maternal. 
 # [INPUT]:
 # - tsv with bonferroni mQTLs (nocis)
 
 # [OUTPUT]: 
 # - 2 csv with list mQTLs & statistics  of unique Bonferroni mQTLs - One csv for trans and another for transgenome 
 
-#==============================================================================#
-#                               SET UP                                         #----
-#==============================================================================#
+#==============================================================================#----
+# SET UP                                                                       #----
+#==============================================================================#----
 library(readr)
 
 input_bf_mqtls <- c("results/files_chr_pos_refalt/paired_mum/paired_mum_transgenome_mqtls_nocis_bf.tsv",
@@ -170,5 +165,7 @@ mqtl_m <- all_m[all_m$mqtl < sugg,]
 # look mqtl sggestive from all mothers present in paire cmothers 
 shared  <- all_m[(mqtl %in% paired_children$mqtl), ]
 
-
+#==============================================================================#----
+# END OF SCRIPT                                                                #----
+#==============================================================================#----
 

@@ -1,12 +1,10 @@
 #==============================================================================#
-#                                                                              #
-#                 Maternal Genetic Effects on placental DNAm                   #
-#                     Joana Llauradó , Mariona Bustamante                      #
-#                      Itziar Gonzalez, Nora Fernandez                         #
-#                              March 2026                                      #
-#                                                                              #
+# Title: Fetal trans and maternal placental DNA methylation quantitative trait loci (mQTLs)
+# Maintainer: Joana Llauradó
+# Adapted Code From: Itziar Gonzalez, Nora Fernandez
+# Contact: joana.llaurado@isglobal.org
+# Created: November 2025, Updated September 2026                              
 #==============================================================================#
-# [PROJECT]: Go to README.md
 
 # [DESCRIPTION]:  From those mQTLs surpassing Bopnferroni threshold Unique and Share Between Trans
 # ans Transgenome get different datasets based on 1) B value transgenome > trans, 2) P value transgnome < trans
@@ -36,9 +34,9 @@
 #   - higher_beta_trans (i.e. TRUE)
 #   - lower_pval_transgenome (i.e. TRUE)  
 
-#==============================================================================#
-#                               SET UP                                         #----
-#==============================================================================#
+#==============================================================================#----
+# SET UP                                                                       #----
+#==============================================================================#----
 library(readr)
 
 input_bf_mqtls <- c("results/files_chr_pos_refalt/paired_mum/paired_mum_transgenome_mqtls_nocis_bf.tsv",
@@ -247,3 +245,7 @@ print(length(unique(one_cond_CpG$variant_id_transgenome))) # 426
 print(length(unique(one_cond_CpG$phenotype_id_transgenome))) # 24
 
 # N pairs p value tg < trans OR B tg > trans = 426 SNP-CpG pairs (mQTLs) - 24 CpGs
+
+#==============================================================================#----
+# END OF SCRIPT                                                                #----
+#==============================================================================#----

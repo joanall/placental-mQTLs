@@ -1,15 +1,11 @@
 #==============================================================================#
-#                                                                              #
-#                 Maternal Genetic Effects on placental DNAm                   #
-#                     Mariona Bustamante, Joana Llauradó                       #
-#                             November 2025                                    #
-#                                                                              #
-#                     Get mQTLs with Bonferroni                                #
-#                                                                              #
+# Title: Fetal trans and maternal placental DNA methylation quantitative trait loci (mQTLs)
+# Maintainer: Joana Llauradó
+# Adapted Code From: Itziar Gonzalez, Nora Fernandez
+# Contact: joana.llaurado@isglobal.org
+# Created: November 2025, Updated September 2026                              
 #==============================================================================#
   
-# [PROJECT]: Go to README.md
-
 # [DESCRIPTION]:  Get Filtered Files of mQTLs only surpassing Bonferroni and Suggestive Threshold.
 # Adapted from "05_mother_bonferroni" and "05_children_bonferroni" script by Itziar&Nora
   
@@ -26,9 +22,9 @@
 # - tsv with bonferroni mQTLs (nocis)
 # - tsv with suggestive mQTLs (nocis)
 
-#==============================================================================#
-#                               SET UP                                         #----
-#==============================================================================#
+#==============================================================================#----
+# SET UP                                                                       #----
+#==============================================================================#----
 library(data.table)
 
 i <- 1 
@@ -76,9 +72,9 @@ cat("N mQTLs:" ,nrow(mqtls))
 cat("N unique SNPs:", length(unique(mqtls$variant_id)))
 cat("N unique CpGs:", length(unique(mqtls$phenotype_id)))
 
-#==============================================================================#
-#                      Get suggestive mQTLs                                    #----
-#==============================================================================#
+#==============================================================================#----
+# Get suggestive mQTLs                                                         #----
+#==============================================================================#----
 
 # Get suggestive mQLTs (5E-08) (in TensorQTL we already save only output surpassing sugg)
 sugg_df <- mqtls[pval < 5E-08]
@@ -92,9 +88,9 @@ cat("N mQTLs:" ,nrow(sugg_df))
 cat("N unique SNPs:", length(unique(sugg_df$variant_id)))
 cat("N unique CpGs:", length(unique(sugg_df$phenotype_id)))
 
-#==============================================================================#
-#                      Get bonferroni mQTLs                                    #----
-#==============================================================================#
+#==============================================================================#----
+# Get bonferroni mQTLs                                                         #----
+#==============================================================================#----
 # Define Bonferroni thresholds 
 #  - 790664 phenotypes (CpGs)
 #  - 5075839 variants
@@ -134,3 +130,7 @@ cat("N unique CpGs:", length(unique(bf_df$phenotype_id)))
 # Paired Mothers:     381        790,649       51,108
 # Paired Children :   3,969      790,642       60,774
 # All Mothers:        503        790,649       52,093
+
+#==============================================================================#----
+# END OF SCRIPT                                                                #----
+#==============================================================================#----
