@@ -1,6 +1,6 @@
 #==============================================================================#
 # Title: Fetal trans and maternal placental DNA methylation quantitative trait loci (mQTLs)
-# Code Author: Joana Llauradó
+# Maintainer: Joana Llauradó
 # Contact: joana.llaurado@isglobal.org
 # Created: December 2026
 #==============================================================================#
@@ -51,8 +51,7 @@ dir_out   <- "results/8_Maternal_mQTLs"
 dir_descr <- file.path(dir_out, "descr_true_maternal_meta")
 dir.create(dir_descr, recursive = TRUE, showWarnings = FALSE)
 
-col_mat <- unname(col_mqtl_type_mp)[length(col_mqtl_type_mp)]
-col_fet <- unname(col_mqtl_type_cp)[length(col_mqtl_type_cp)]
+# Colours (col_mat, col_fet, col_dnam_dir) come from 00_template_plot.R
 
 #==============================================================================#----
 # Load data                                                                    #----
@@ -223,7 +222,7 @@ dir_long$level <- factor(dir_long$level, levels = c(levels(annot$cpg_region), le
 p_dir <- ggplot(dir_long, aes(x = level, fill = dir)) +
   geom_bar(width = 0.7) +
   facet_wrap(~ feature, scales = "free_x") +
-  scale_fill_manual(values = c(Hypo = col_fet, Hyper = col_mat), name = "Minor allele") +
+  scale_fill_manual(values = c(Hypo = col_dnam_dir[["hypo"]], Hyper = col_dnam_dir[["hyper"]]), name = "Minor allele") +
   labs(x = NULL, y = "Number of CpGs",
        title = "Direction of the maternal effect (minor allele), one SNP per CpG") +
   theme_classic()

@@ -1,6 +1,6 @@
 #==============================================================================#
 # Title: Fetal trans and maternal placental DNA methylation quantitative trait loci (mQTLs)
-# Code Author: Joana Llauradó
+# Maintainer: Joana Llauradó
 # Contact: joana.llaurado@isglobal.org
 # Created: December 2026
 #==============================================================================#
@@ -37,6 +37,7 @@
 #==============================================================================#----
 # SET UP                                                                       #----
 #==============================================================================#----
+source("script/00_template_plot.R")
 suppressPackageStartupMessages({
   library(GenomicRanges)
   library(TxDb.Hsapiens.UCSC.hg19.knownGene)
@@ -227,11 +228,10 @@ bed_cpg <- data.frame(chr   = paste0("chr", pairs$cpg_chr),
                       start = as.numeric(pairs$cpg_pos),
                       end   = as.numeric(pairs$cpg_pos) + 1)
 stopifnot(!anyNA(bed_snp$start), !anyNA(bed_cpg$start))
-link_col <- ifelse(pairs$coef_lm_mat > 0, col_up, col_down)
-
-# Link colour: direction of the maternal effect (per copy of ea_key)
-col_up   <- "#7B3294"                              # higher DNAm
-col_down <- "#E08214"                              # lower DNAm
+# Link colour: direction of the maternal effect (per copy of ea_key);
+# colours from col_dnam_dir in 00_template_plot.R
+col_up   <- col_dnam_dir[["hyper"]]                # higher DNAm
+col_down <- col_dnam_dir[["hypo"]]                 # lower DNAm
 link_col <- ifelse(pairs$coef_lm_mat > 0, col_up, col_down)
 
 # 4.2 Labels: SNP-side gene at each locus (FUMA nearest gene, else the locus ID)

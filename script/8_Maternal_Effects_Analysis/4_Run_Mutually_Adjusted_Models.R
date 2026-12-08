@@ -1,6 +1,6 @@
 #==============================================================================#
 # Title: Fetal trans and maternal placental DNA methylation quantitative trait loci (mQTLs)
-# Code Author: Joana Llauradó
+# Maintainer: Joana Llauradó
 # Contact: joana.llaurado@isglobal.org
 # Created: November 2025, Updated September 2026                              
 #==============================================================================#

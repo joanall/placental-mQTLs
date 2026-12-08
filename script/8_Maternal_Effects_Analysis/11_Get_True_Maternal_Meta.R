@@ -1,6 +1,6 @@
 #==============================================================================#
 # Title: Fetal trans and maternal placental DNA methylation quantitative trait loci (mQTLs)
-# Code Author: Joana Llauradó
+# Maintainer: Joana Llauradó
 # Contact: joana.llaurado@isglobal.org
 # Created: December 2026
 #==============================================================================#
@@ -50,10 +50,7 @@ dir.create(dir_plots, recursive = TRUE, showWarnings = FALSE)
 # Final definition of true maternal (scenarios compared in script 10)
 scenario_final <- "S4_mat1e8_fet005_consist"
 
-col_mat   <- unname(col_mqtl_type_mp)[length(col_mqtl_type_mp)]
-col_fet   <- unname(col_mqtl_type_cp)[length(col_mqtl_type_cp)]
-col_class <- c(maternal = col_mat, maternal_inconsistent = "#E69F00",
-               both = "#555555", fetal = col_fet, none = "#CCCCCC")
+# Colours (col_mat, col_fet, col_class) come from 00_template_plot.R
 cls_levels <- names(col_class)
 
 #==============================================================================#----

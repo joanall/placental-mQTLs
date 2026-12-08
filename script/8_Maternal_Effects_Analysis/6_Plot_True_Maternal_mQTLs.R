@@ -1,13 +1,13 @@
 #==============================================================================#
 # Title: Fetal trans and maternal placental DNA methylation quantitative trait loci (mQTLs)
-# Code Author: Joana Llauradó
+# Maintainer: Joana Llauradó
 # Adapted Code From: Sofia Aguilar 
 # Contact: joana.llaurado@isglobal.org
 # Created: November 2025, Updated September 2026                              
 #==============================================================================#
 # [DESCRIPTION]: For each confirmed maternal mQTL, box plots of placental DNAm
 # (RNT) of the CpG by the child's genotype (left, blue) and by the mother's
-# genotype (right, purple) at the SNP, in the 427 mother-child pairs.
+# genotype (right, orange) at the SNP, in the 427 mother-child pairs.
 # Genotypes are the imputed dosages rounded to 0, 1 or 2 copies of the effect
 # allele; the number of placentas per genotype is shown under each box. The
 # subtitle gives the maternal and fetal effects from the mutually adjusted model.
@@ -54,7 +54,7 @@ dir_plots <- "results/8_Maternal_mQTLs/plots_true_maternal"
 dir.create(dir_plots, recursive = TRUE, showWarnings = FALSE)
 
 # Genotype colours: light (0 copies) to dark (2 copies)
-pal_geno_m <- unname(col_mqtl_type_mp)   # mothers' purples
+pal_geno_m <- unname(col_mqtl_type_mp)   # mothers' oranges
 pal_geno_c <- unname(col_mqtl_type_cp)   # children's blues
 
 #==============================================================================#----

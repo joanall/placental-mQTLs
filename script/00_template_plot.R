@@ -1,14 +1,14 @@
 #==============================================================================#
 # Title: Maternal Genetic Effects on placental DNAm                            
-# Author: Mariona Bustamante, Joana Llauradó, Itziar, Nora                     
-# Contacts:
-# Created: November 2025, Updated September 2026c                              
+# Maintainer: Joana Llauradó
+# Contact: joana.llaurado@isglobal.org
+# Created: November 2025, Updated September 2026
 #==============================================================================#
 
-# [DESCRIPTIONShared style for all plots in the project, so every figure has
+# [DESCRIPTION]: Shared style for all plots in the project, so every figure has
 # the same layout, fonts, colours and size. Load it at the top of any plotting
 # script with:
-# source("script/00_plot_template.R")
+# source("script/00_template_plot.R")
 # Then add theme_mqtl() to each ggplot, use the palettes below for colours, and
 # save with save_plot().
 
@@ -59,32 +59,49 @@ theme_mqtl <- function(base_size = 11) {
 # COLOURS                                                                      #----
 #==============================================================================#----
 # Palettes from khroma (Paul Tol); all available palettes and hex codes in
-# khroma_palettes_hex.txt. Mothers' palettes are used for mp and m.
+# khroma_palettes_hex.txt. Maternal = orange (YlOrBr), fetal = blue (BuRd).
+# Mothers' palettes are used for mp and m, children's for cp.
+
+# Main maternal and fetal colours - every maternal vs fetal comparison
+col_mat <- "#CC4C02"   # maternal - dark orange (YlOrBr)
+col_fet <- "#2166AC"   # fetal    - dark blue (BuRd)
 
 # Subsets - khroma "smooth rainbow"
-col_subset <- c(mp = "#6F4C9B",   # paired mothers - purple
+col_subset <- c(mp = "#E8601C",   # paired mothers - orange (khroma "discrete rainbow")
                 cp = "#4D8AC6",   # paired children - blue
                 m  = "#8CBC68")   # all mothers - green
 
-# mQTL type - mothers - PRGn, purple side (9): darker = SNP closer to the CpG
-col_mqtl_type_mp <- c(trans_d  = "#C2A5CF",
-                      trans_s  = "#9970AB",
-                      cis_long = "#762A83")
+# mQTL type - mothers - YlOrBr, orange (9): darker = SNP closer to the CpG
+col_mqtl_type_mp <- c(trans_d  = "#FEC44F",
+                      trans_s  = "#FB9A29",
+                      cis_long = "#CC4C02")
 
 # mQTL type - children - BuRd, blue side (9): darker = SNP closer to the CpG
 col_mqtl_type_cp <- c(trans_d  = "#92C5DE",
                       trans_s  = "#4393C3",
                       cis_long = "#2166AC")
 
-# P-value set - mothers: purple-tinted greys + mothers' purple for Bonferroni
-col_pval_mp <- c(all  = "#E2DCE6",   # light purple-grey
-                 sugg = "#8E8494",   # dark purple-grey
-                 bn   = "#762A83")   # mothers' purple (PRGn)
+# P-value set - mothers: orange-tinted greys + mothers' orange for Bonferroni
+col_pval_mp <- c(all  = "#E8E0D8",   # light orange-grey
+                 sugg = "#968A7E",   # dark orange-grey
+                 bn   = "#CC4C02")   # mothers' orange (YlOrBr)
 
 # P-value set - children: blue-tinted greys + children's blue for Bonferroni
 col_pval_cp <- c(all  = "#DAE1E8",   # light blue-grey
                  sugg = "#7F8B97",   # dark blue-grey
                  bn   = "#2166AC")   # children's blue (BuRd)
+
+# Origin of candidate maternal mQTLs (mutually adjusted models, Step 8)
+col_class <- c(maternal              = col_mat,
+               maternal_inconsistent = "#FEC44F",   # light orange
+               both                  = "#555555",
+               fetal                 = col_fet,
+               none                  = "#CCCCCC")
+
+# Direction of the effect on DNAm - PRGn ends (purple / green), so it is not
+# confused with maternal (orange) or fetal (blue)
+col_dnam_dir <- c(hyper = "#762A83",   # higher DNAm
+                  hypo  = "#1B7837")   # lower DNAm
 
 # Continuous fill for heatmaps (e.g. -log10(P)) - used in gPCs and mPCs plots 
 fill_heat <- scale_fill_gradient(name = "-log10(P)", low = "white", high = "darkred")
@@ -96,7 +113,8 @@ fill_heat <- scale_fill_gradient(name = "-log10(P)", low = "white", high = "dark
 
 
 # 
-# pal_check <- c(col_pval_mp, col_pval_cp, col_mqtl_type_mp, col_mqtl_type_cp)
+# pal_check <- c(col_pval_mp, col_pval_cp, col_mqtl_type_mp, col_mqtl_type_cp,
+#                col_class, col_dnam_dir)
 # 
 # # Rows: normal vision, deuteranopia, protanopia, tritanopia
 # par(mfrow = c(4, 1), mar = c(1, 8, 1, 1))

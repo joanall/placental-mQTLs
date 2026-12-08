@@ -1,8 +1,8 @@
 #==============================================================================#
 # Title: Maternal Genetic Effects on placental DNAm                            
-# Author: Mariona Bustamante, Joana Llauradó, Itziar, Nora                     
-# Contacts:
-# Created: November 2025, Updated September 2026c                              
+# Maintainer: Joana Llauradó
+# Contact: joana.llaurado@isglobal.org
+# Created: November 2025, Updated September 2026
 #==============================================================================#
 
 # [PROJECT]: XXXX
