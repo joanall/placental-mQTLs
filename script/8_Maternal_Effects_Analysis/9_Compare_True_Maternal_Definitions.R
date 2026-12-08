@@ -5,14 +5,14 @@
 # Created: December 2026
 #==============================================================================#
 
-# [DESCRIPTION]: Explores definitions of true maternal on the meta-analysed
-# mutually adjusted models (BiSC + INMA, script 9) of the 1,575 candidates.
+# [DESCRIPTION]: Compares definitions of true maternal on the meta-analysed
+# mutually adjusted models (BiSC + INMA, script 8) of the 1,575 candidates.
 #   1. Adds the characterisation of each candidate (script 1): genomic
 #      features, SNP and CpG annotation, and its maternal mQTL meta-analysis
 #      statistics (step 5; m when available, otherwise mp), prefix "meta_"
 #   2. Classifies the candidates as maternal / both / fetal / none under five
-#      definitions (scenarios), from the current one to stricter ones:
-#        S0_current               maternal P < 1e-5, fetal P >= 1e-5
+#      definitions (scenarios), from the least to the most strict:
+#        S0_mat1e5_fet1e5         maternal P < 1e-5, fetal P >= 1e-5
 #        S1_fet005                maternal P < 1e-5, fetal P >= 0.05
 #        S2_mat1e8_fet005         maternal P < 1e-8, fetal P >= 0.05
 #        S3_fet005_consist        S1 + same direction in BiSC and INMA, Q P >= 0.05
@@ -22,16 +22,17 @@
 #      both:     maternal P < thr_mat and fetal P < thr_fet
 #      fetal:    maternal P >= thr_mat and fetal P < thr_mat
 #      none:     otherwise
-#   3. Summary per scenario and the S0 CpGs kept in each
+#   3. Summary per scenario and the S0 CpGs kept in each; table of all
+#      candidates with one TRUE/FALSE column per scenario (maternal or not)
 #   4. Plots to compare the scenarios: counts (A), CpGs kept (B), effect
 #      scatter (C overview, D labelled), -log10 P scatter (E overview,
 #      F labelled)
-# The final definition is applied in script 11.
+# The final definition is applied in script 10.
 #
-# PROVISIONAL until Itziar sends corrected INMA results (see script 9).
+# PROVISIONAL until Itziar sends corrected INMA results (see script 8).
 
 # [INPUT]:
-# - Meta-analysed mutually adjusted models (script 9):
+# - Meta-analysed mutually adjusted models (script 8):
 #   results/8_Maternal_mQTLs/meta_lm_cand_mat_mQTLs.rds
 # - mQTL table with genomic and effect features (script 1):
 #   results/8_Maternal_mQTLs/mqtl_meta_effect_features.rds
@@ -41,6 +42,11 @@
 #   results/8_Maternal_mQTLs/meta_lm_cand_mat_mQTLs_scenarios.rds
 # - results/8_Maternal_mQTLs/true_maternal_scenarios_meta.xlsx
 #   (sheets: scenarios, summary, cpg_kept)
+# - results/8_Maternal_mQTLs/true_maternal_scenarios_mqtls_meta.xlsx
+#   one row per mQTL: IDs (mQTL, CpG, SNP, rsID), annotation, meta-analysed
+#   mutually adjusted statistics, one TRUE/FALSE column per scenario (TRUE =
+#   classified as maternal) and n_scenarios (number of TRUE)
+#   (sheets: all_candidates, maternal_any = maternal in at least one scenario)
 # - in results/8_Maternal_mQTLs/plots_scenarios_meta/:
 #   scenarios_counts_meta.png, scenarios_cpg_kept_meta.png,
 #   scenarios_scatter_meta.png, scenarios_scatter_labelled_meta.pdf,
@@ -66,7 +72,7 @@ cls_levels <- names(col_class)
 #==============================================================================#----
 res      <- readRDS(file.path(dir_out, "meta_lm_cand_mat_mQTLs.rds"))       # 1,575
 features <- readRDS(file.path(dir_out, "mqtl_meta_effect_features.rds"))
-stopifnot(all(c("coef_lm_mat_bisc", "coef_lm_mat_inma") %in% colnames(res)))   # cohort columns (script 9)
+stopifnot(all(c("coef_lm_mat_bisc", "coef_lm_mat_inma") %in% colnames(res)))   # cohort columns (script 8)
 
 #==============================================================================#----
 # 1. Add characterisation (as in script 5)                                     #----
@@ -110,7 +116,7 @@ res$mlogp_fet <- -log10(res$pval_lm_fet)
 # 2. Classification under each scenario                                        #----
 #==============================================================================#----
 scenarios <- data.frame(
-  name       = c("S0_current", "S1_fet005", "S2_mat1e8_fet005",
+  name       = c("S0_mat1e5_fet1e5", "S1_fet005", "S2_mat1e8_fet005",
                  "S3_fet005_consist", "S4_mat1e8_fet005_consist"),
   thr_mat    = c(1e-5, 1e-5, 1e-8, 1e-5, 1e-8),
   thr_fet    = c(1e-5, 0.05, 0.05, 0.05, 0.05),
@@ -134,12 +140,12 @@ scen_cols  <- paste0("origin_", scen_names)
 for (i in seq_along(scen_names)) {
   res[[scen_cols[i]]] <- classify_scen(scenarios$thr_mat[i], scenarios$thr_fet[i], scenarios$consistent[i])
 }
-table(res$origin_S0_current)                       # both 410, fetal 168, maternal 785, none 212
+table(res$origin_S0_mat1e5_fet1e5)                 # both 410, fetal 168, maternal 785, none 212
 
 #==============================================================================#----
 # 3. Summary per scenario                                                      #----
 #==============================================================================#----
-cpg_s0 <- unique(res$CpG[res$origin_S0_current == "maternal"])
+cpg_s0 <- unique(res$CpG[res$origin_S0_mat1e5_fet1e5 == "maternal"])
 scen_summary <- do.call(rbind, lapply(scen_names, function(s) {
   cl <- res[[paste0("origin_", s)]]
   tm <- res[cl == "maternal", ]
@@ -157,7 +163,7 @@ scen_summary <- do.call(rbind, lapply(scen_names, function(s) {
 }))
 scen_summary
 #                   scenario maternal both fetal none mat_inconsistent n_cpg n_snp n_locus n_lead cpg_from_S0
-# 1               S0_current      785  410   168  212                0    76   672      64     68          76
+# 1         S0_mat1e5_fet1e5      785  410   168  212                0    76   672      64     68          76
 # 2                S1_fet005      182 1013   168  212                0    51   158      48     50          51
 # 3         S2_mat1e8_fet005       85  509    57  924                0    15    67      13     14          15
 # 4        S3_fet005_consist      176 1013   168  212                6    48   153      45     47          48
@@ -174,6 +180,39 @@ colSums(cpg_keep[, scen_names])
 writexl::write_xlsx(list(scenarios = scenarios, summary = scen_summary, cpg_kept = cpg_keep),
                     file.path(dir_out, "true_maternal_scenarios_meta.xlsx"))
 saveRDS(res, file.path(dir_out, "meta_lm_cand_mat_mQTLs_scenarios.rds"))
+
+#------------------------------------------------------------------------------#
+# 3.1 Table of mQTLs with one TRUE/FALSE column per scenario                   #----
+#------------------------------------------------------------------------------#
+# One row per candidate mQTL; TRUE = classified as maternal in that scenario
+# ("maternal_inconsistent" counts as FALSE)
+tab_cols <- c("mQTL", "CpG", "cpg_chr", "cpg_pos", "cpg_gene",
+              "snp_key", "snp_rs_mat", "snp_chr", "snp_pos", "snp_locus_mat", "snp_gene_mat",
+              "mqtl_type", "ea_key", "nea_key", "n_cohorts",
+              "coef_lm_mat", "se_lm_mat", "pval_lm_mat", "direction_lm_mat", "q_pval_lm_mat", "i2_lm_mat",
+              "coef_lm_fet", "se_lm_fet", "pval_lm_fet", "direction_lm_fet", "q_pval_lm_fet", "i2_lm_fet",
+              "meta_mat_source", "meta_coef_mat", "meta_pval_mat")
+print(setdiff(tab_cols, colnames(res)))            # expected: character(0); missing columns are skipped
+tab_mqtl <- res[, intersect(tab_cols, colnames(res))]
+
+for (s in scen_names) {
+  tab_mqtl[[s]] <- res[[paste0("origin_", s)]] == "maternal"
+}
+tab_mqtl$n_scenarios <- rowSums(tab_mqtl[, scen_names])
+
+# Most robust first: maternal in more scenarios, then smaller maternal P
+tab_mqtl <- tab_mqtl[order(-tab_mqtl$n_scenarios, tab_mqtl$pval_lm_mat), ]
+rownames(tab_mqtl) <- NULL
+
+# Checks: TRUE counts match the summary table; one row per candidate
+stopifnot(nrow(tab_mqtl) == nrow(res),
+          all(colSums(tab_mqtl[, scen_names]) == scen_summary$maternal))
+colSums(tab_mqtl[, scen_names])
+table(tab_mqtl$n_scenarios)
+
+writexl::write_xlsx(list(all_candidates = tab_mqtl,
+                         maternal_any   = tab_mqtl[tab_mqtl$n_scenarios > 0, ]),
+                    file.path(dir_out, "true_maternal_scenarios_mqtls_meta.xlsx"))
 
 #==============================================================================#----
 # 4. Plots to compare the scenarios                                            #----
