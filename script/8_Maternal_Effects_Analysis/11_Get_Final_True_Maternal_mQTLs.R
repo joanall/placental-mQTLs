@@ -6,7 +6,7 @@
 #==============================================================================#
 
 # [DESCRIPTION]: Final true maternal mQTLs. Applies the chosen definition
-# (scenario_final, compared in script 10) to the 1,575 candidates:
+# (scenario_final, compared in script 9) to the 1,575 candidates:
 #   S4_mat1e8_fet005_consist: maternal adjusted P < 1e-8, fetal adjusted
 #   P >= 0.05, same direction of the maternal effect in BiSC and INMA, and
 #   heterogeneity Q P >= 0.05 (meta-analysed mutually adjusted models)
@@ -19,9 +19,9 @@
 #      the lowest maternal meta P), fetal P-values of the true maternal mQTLs
 #      Forest plots show the allele that increases DNAm in the maternal model.
 #
-# PROVISIONAL until Itziar sends corrected INMA results (see script 9).
+# INMA effects are flipped to the BiSC effect allele in script 8.
 
-# [INPUT]: characterised candidates with one classification per scenario (script 10):
+# [INPUT]: characterised candidates with one classification per scenario (script 9):
 #   results/8_Maternal_mQTLs/meta_lm_cand_mat_mQTLs_scenarios.rds
 #   Classification in BiSC alone, for comparison (script 5):
 #   results/8_Maternal_mQTLs/res_lm_cand_mat_mQTLs_class.rds
@@ -47,7 +47,7 @@ dir_out   <- "results/8_Maternal_mQTLs"
 dir_plots <- file.path(dir_out, "plots_true_maternal_meta")
 dir.create(dir_plots, recursive = TRUE, showWarnings = FALSE)
 
-# Final definition of true maternal (scenarios compared in script 10)
+# Final definition of true maternal (scenarios compared in script 9)
 scenario_final <- "S4_mat1e8_fet005_consist"
 
 # Colours (col_mat, col_fet, col_class) come from 00_template_plot.R
@@ -64,7 +64,8 @@ stopifnot(paste0("origin_", scenario_final) %in% colnames(res))
 #==============================================================================#----
 res$origin_meta <- res[[paste0("origin_", scenario_final)]]
 table(res$origin_meta, useNA = "ifany")
-# S4: maternal 84, maternal_inconsistent 1, both 509, fetal 57, none 924 (PROVISIONAL)
+# S4: maternal 84, maternal_inconsistent 1, both 509 (fetal / none change with the
+# fixed fetal threshold of script 9; previously fetal 57, none 924)
 is_mat <- res$origin_meta == "maternal"
 
 # 1.1 Direction of the maternal effect in BiSC and INMA (all "++" / "--" by definition)

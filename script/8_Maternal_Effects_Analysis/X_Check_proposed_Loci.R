@@ -29,7 +29,7 @@ cand <- cand[order(cand$CpG, cand$pval_lm_mat), ]
 cand[!duplicated(cand$CpG),                                   # strongest SNP per CpG
      c("CpG", "cpg_gene", "snp_rs_mat", "snp_gene_mat", "pval_lm_mat", "pval_lm_fet",
        "direction_lm_mat", "q_pval_lm_mat",
-       "origin_S0_current", "origin_S1_fet005", "origin_S2_mat1e8_fet005",
+       "origin_S0_mat1e5_fet1e5", "origin_S1_fet005", "origin_S2_mat1e8_fet005",
        "origin_S3_fet005_consist", "origin_S4_mat1e8_fet005_consist")]
 # CpG  cpg_gene snp_rs_mat   snp_gene_mat pval_lm_mat pval_lm_fet direction_lm_mat q_pval_lm_mat origin_S0_current origin_S1_fet005 origin_S2_mat1e8_fet005
 # 113  cg00551389 GBX2;GBX2 rs61361683  DOCK1:FAM196A    1.11e-15    4.21e-08               --      0.000813              both             both                    both

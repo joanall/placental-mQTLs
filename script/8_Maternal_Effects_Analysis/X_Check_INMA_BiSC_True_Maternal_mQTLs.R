@@ -30,11 +30,12 @@
 
 # Findings (December 2026):
 #   - Same 1,575 candidates in both cohorts
-#   - 94 not tested in INMA: no alleles in their snp_key ("chr:pos:_"); sent to
-#     Itziar to rerun (INMA_94_mqtls_without_alleles.csv)
+#   - 94 not tested in INMA: no alleles in their snp_key ("chr:pos:_")
+#     (INMA_94_mqtls_without_alleles.csv). Not rerun: they enter the
+#     meta-analysis with BiSC only
 #   - INMA effects have the opposite sign for almost all tested mQTLs (coef_m
-#     1,478 / 1,481; cor -0.92): INMA genotypes count the other allele. Sent to
-#     Itziar to correct; flipped provisionally in the meta-analysis script
+#     1,478 / 1,481; cor -0.92): INMA genotypes count the other allele. Not
+#     rerun: INMA effects are flipped in the meta-analysis script (script 8)
 #   - Effect sizes agree moderately (cor |coef_m| = 0.43) and only 6 CpGs are
 #     shared between the two cohorts' maternal lists: limited power per cohort,
 #     resolved by the meta-analysis

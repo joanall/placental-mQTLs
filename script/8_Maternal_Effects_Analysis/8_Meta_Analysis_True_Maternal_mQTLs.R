@@ -8,14 +8,16 @@
 
 # [DESCRIPTION]: Meta-analysis (GWAMA, fixed effects, inverse-variance) of the
 # mutually adjusted models of the 1,575 candidate maternal mQTLs (SEL_test) in
-# BiSC (427 pairs) and INMA (337 pairs). The classification is done in script 10.
+# BiSC (427 pairs) and INMA (337 pairs). The definitions of true maternal are
+# compared in script 9, described in script 10 and the final one is applied in
+# script 11.
 #   1. Load both cohorts (same 1,575 candidates, same order)
-#   2. PROVISIONAL: INMA effects are counted on the other allele (see
-#      0_Check_INMA_BiSC_True_Maternal.R, cor coef_m = -0.92), so they are
-#      flipped here until Itziar sends corrected results
+#   2. INMA effects are counted on the other allele (see
+#      X_Check_INMA_BiSC_True_Maternal_mQTLs.R, cor coef_m = -0.92), so they are
+#      flipped here to the BiSC effect allele (INMA results are not rerun)
 #   3. GWAMA input files, one per cohort and effect (maternal coef_m, fetal
 #      coef_c). 94 candidates not tested in INMA (no alleles) enter with BiSC
-#      only, until Itziar reruns them
+#      only (n_cohorts = 1)
 #   4. Two GWAMA runs: maternal effect and fetal effect
 #   5. One table: maternal and fetal meta-analysed effects per candidate
 #
@@ -36,7 +38,6 @@ dir_out  <- "results/8_Maternal_mQTLs"
 dir_meta <- file.path(dir_out, "meta_true_maternal")
 dir.create(dir_meta, recursive = TRUE, showWarnings = FALSE)
 
-p_thr <- 1e-5                                      # as in script 5 (open decision)
 
 #==============================================================================#----
 # 1. Load data                                                                 #----
@@ -55,15 +56,16 @@ table(inma_ok)                                     # TRUE 1,481, FALSE 94 (no al
 stopifnot(all(bisc$ea_key[inma_ok] == inma$ea_key[inma_ok]))
 
 #==============================================================================#----
-# 2. PROVISIONAL: flip INMA effects                                            #----
+# 2. Flip INMA effects to the BiSC effect allele                               #----
 #==============================================================================#----
-# INMA genotypes count the other allele (opposite sign in 1,478 / 1,481). The
-# flip is applied only if the correlation is clearly negative, so it switches
-# off by itself once INMA sends corrected results. SE and P do not change.
+# INMA genotypes count the other allele (opposite sign in 1,478 / 1,481), so
+# coef_m and coef_c are multiplied by -1; SE and P do not change. The flip is
+# applied only if the correlation with BiSC is clearly negative, as a guard
+# against flipping already aligned effects.
 cor_m <- cor(bisc$coef_m[inma_ok], inma$coef_m[inma_ok])
 cor_m                                              # -0.92 (before flip)
 if (cor_m < -0.5) {
-  message("PROVISIONAL: INMA coef_m and coef_c flipped (cor coef_m = ", round(cor_m, 2), ")")
+  message("INMA coef_m and coef_c flipped to the BiSC effect allele (cor coef_m = ", round(cor_m, 2), ")")
   inma$coef_m <- -inma$coef_m
   inma$coef_c <- -inma$coef_c
 }

@@ -98,6 +98,13 @@ col_class <- c(maternal              = col_mat,
                fetal                 = col_fet,
                none                  = "#CCCCCC")
 
+# Definitions of true maternal (Step 8, scenarios S0-S4) - YlOrBr: darker = stricter
+col_scenario <- c(S0 = "#FEC44F",
+                  S1 = "#FB9A29",
+                  S2 = "#EC7014",
+                  S3 = "#CC4C02",
+                  S4 = "#993404")
+
 # Direction of the effect on DNAm - PRGn ends (purple / green), so it is not
 # confused with maternal (orange) or fetal (blue)
 col_dnam_dir <- c(hyper = "#762A83",   # higher DNAm

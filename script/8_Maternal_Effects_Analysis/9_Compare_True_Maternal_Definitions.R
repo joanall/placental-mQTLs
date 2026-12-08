@@ -20,16 +20,18 @@
 #      maternal: maternal P < thr_mat and fetal P >= thr_fet (+ consistency
 #                if required; failing it = "maternal_inconsistent")
 #      both:     maternal P < thr_mat and fetal P < thr_fet
-#      fetal:    maternal P >= thr_mat and fetal P < thr_mat
+#      fetal:    maternal P >= thr_mat and fetal P < 1e-5 (same in every
+#                scenario, so the fetal class is comparable across S0-S4)
 #      none:     otherwise
 #   3. Summary per scenario and the S0 CpGs kept in each; table of all
 #      candidates with one TRUE/FALSE column per scenario (maternal or not)
 #   4. Plots to compare the scenarios: counts (A), CpGs kept (B), effect
 #      scatter (C overview, D labelled), -log10 P scatter (E overview,
 #      F labelled)
-# The final definition is applied in script 10.
+# Script 10 describes the true maternal CpGs of every scenario; the final
+# definition is applied in script 11.
 #
-# PROVISIONAL until Itziar sends corrected INMA results (see script 8).
+# INMA effects are flipped to the BiSC effect allele in script 8.
 
 # [INPUT]:
 # - Meta-analysed mutually adjusted models (script 8):
@@ -123,6 +125,7 @@ scenarios <- data.frame(
   consistent = c(FALSE, FALSE, FALSE, TRUE, TRUE)
 )
 
+thr_fet_class <- 1e-5                                           # fetal class, all scenarios
 concordant <- res$direction_lm_mat %in% c("++", "--")          # same direction, both cohorts
 homog      <- !is.na(res$q_pval_lm_mat) & res$q_pval_lm_mat >= 0.05
 
@@ -130,7 +133,7 @@ classify_scen <- function(thr_mat, thr_fet, consistent) {
   p_m <- res$pval_lm_mat; p_f <- res$pval_lm_fet
   cl <- ifelse(p_m < thr_mat & p_f >= thr_fet, "maternal",
                ifelse(p_m < thr_mat & p_f <  thr_fet, "both",
-                      ifelse(p_m >= thr_mat & p_f < thr_mat, "fetal", "none")))
+                      ifelse(p_m >= thr_mat & p_f < thr_fet_class, "fetal", "none")))
   if (consistent) cl[cl == "maternal" & !(concordant & homog)] <- "maternal_inconsistent"
   cl
 }
@@ -162,6 +165,8 @@ scen_summary <- do.call(rbind, lapply(scen_names, function(s) {
              cpg_from_S0      = sum(unique(tm$CpG) %in% cpg_s0))
 }))
 scen_summary
+# Before the fixed fetal threshold (fetal / none of S2 and S4 change; maternal,
+# both and the CpG counts do not):
 #                   scenario maternal both fetal none mat_inconsistent n_cpg n_snp n_locus n_lead cpg_from_S0
 # 1         S0_mat1e5_fet1e5      785  410   168  212                0    76   672      64     68          76
 # 2                S1_fet005      182 1013   168  212                0    51   158      48     50          51
