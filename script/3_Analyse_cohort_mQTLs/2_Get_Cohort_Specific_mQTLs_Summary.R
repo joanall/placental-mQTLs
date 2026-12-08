@@ -3,169 +3,124 @@
 # Maintainer: Joana Llauradó
 # Adapted Code From: Itziar Gonzalez, Nora Fernandez
 # Contact: joana.llaurado@isglobal.org
-# Created: November 2025, Updated September 2026                              
+# Created: November 2025, Updated December 2026
 #==============================================================================#
 
-# [DESCRIPTION]:Get a quikc overlview of prelimianry possible mQLTs fetal and maternal. 
-# [INPUT]:
-# - tsv with bonferroni mQTLs (nocis)
+# [DESCRIPTION]: Exploratory, BiSC only. Quick overview of possible maternal
+# and fetal mQTLs, before the meta-analysis:
+#   1. Bonferroni mQTLs found only in the maternal genotypes, only in the fetal
+#      genotypes, or in both: paired subsets (mp vs cp) and all subsets (m vs c)
+#   2. Suggestive mQTLs in all mothers (m): how many are also suggestive in
+#      paired mothers (mp) and in paired children (cp)
+# "Only maternal" means Bonferroni in the mothers and NOT Bonferroni in the
+# children: the mQTL can still be significant in the children at a weaker
+# P-value. Maternal vs fetal origin is tested properly in Step 8 (mutually
+# adjusted models). Not used downstream.
+# mQTL ID: CpG_SNP (e.g. cg07461501_1:26555779:C_G), same order as from Step 5.
 
-# [OUTPUT]: 
-# - 2 csv with list mQTLs & statistics  of unique Bonferroni mQTLs - One csv for trans and another for transgenome 
+# [INPUT]: from 1_Get_Bonferroni_Suggestive_mQTLs.R
+# - results/3_Analyse_cohort_mQTLs/{mp,cp,m,c}/trans_mqtls_nocis_bn_{mp,cp,m,c}.tsv.gz
+# - results/3_Analyse_cohort_mQTLs/{m,mp,cp}/trans_mqtls_nocis_sugg_{m,mp,cp}.tsv.gz
+
+# [OUTPUT]: in results/3_Analyse_cohort_mQTLs/:
+# - bn_only_cp_vs_mp.csv : Bonferroni in paired children, not in paired mothers
+# - bn_only_mp_vs_cp.csv : Bonferroni in paired mothers, not in paired children
+# - bn_only_c_vs_m.csv   : Bonferroni in all children, not in all mothers
+# - bn_only_m_vs_c.csv   : Bonferroni in all mothers, not in all children
+# - sugg_m_overlap_mp_cp.tsv.gz : suggestive mQTLs in all mothers, with
+#   in_mp_sugg / in_cp_sugg (TRUE if also suggestive in paired mothers /
+#   paired children)
 
 #==============================================================================#----
 # SET UP                                                                       #----
 #==============================================================================#----
-library(readr)
+library(data.table)
+source("script/00_functions.R")   # count_mqtls()
 
-input_bf_mqtls <- c("results/files_chr_pos_refalt/paired_mum/paired_mum_transgenome_mqtls_nocis_bf.tsv",
-                    "results/files_chr_pos_refalt/paired_child/paired_child_trans_mqtls_nocis_bf.tsv",
-                    "results/files_chr_pos_refalt/all_mum/all_mum_transgenome_mqtls_nocis_bf.tsv",
-                    "results/files_chr_pos_refalt/all_child/all_child_trans_mqtls_nocis_bf.tsv")
+dir_in <- "results/3_Analyse_cohort_mQTLs"
 
-paired_output_summary_trans <- 'results/files_chr_pos_refalt/paired_trans_unique_mqtl.csv' 
-paired_output_summary_transgenome <- 'results/files_chr_pos_refalt/paired_transgenome_unique_mqtl.csv'
-all_output_summary_trans <- 'results/files_chr_pos_refalt/all_trans_unique_mqtl.csv' 
-all_output_summary_transgenome <- 'results/files_chr_pos_refalt/all_transgenome_unique_mqtl.csv'
+#==============================================================================#----
+# LOAD BONFERRONI mQTLs & BUILD mQTL ID                                        #----
+#==============================================================================#----
+mp_bn <- fread(file.path(dir_in, "mp", "trans_mqtls_nocis_bn_mp.tsv.gz"))
+cp_bn <- fread(file.path(dir_in, "cp", "trans_mqtls_nocis_bn_cp.tsv.gz"))
+m_bn  <- fread(file.path(dir_in, "m",  "trans_mqtls_nocis_bn_m.tsv.gz"))
+c_bn  <- fread(file.path(dir_in, "c",  "trans_mqtls_nocis_bn_c.tsv.gz"))
 
-#==============================================================================#
-#                     LOAD DATA & BUILT mQTL                                   #----
-#==============================================================================#
+mp_bn$mqtl <- paste0(mp_bn$phenotype_id, "_", mp_bn$variant_id)
+cp_bn$mqtl <- paste0(cp_bn$phenotype_id, "_", cp_bn$variant_id)
+m_bn$mqtl  <- paste0(m_bn$phenotype_id,  "_", m_bn$variant_id)
+c_bn$mqtl  <- paste0(c_bn$phenotype_id,  "_", c_bn$variant_id)
 
-# Load data- mother (transgenome) and child (trans) BF mQTLs 
-paired_transgenome_mqtl_bonferroni <- fread(input_bf_mqtls[[1]], sep = "\t", header = TRUE) # 23,781
-paired_trans_mqtl_bonferroni <- fread(input_bf_mqtls[[2]], sep = "\t", header = TRUE)   # 314,980
-all_transgenome_mqtl_bonferroni <- fread(input_bf_mqtls[[3]], sep = "\t", header = TRUE) # 31,020
-all_trans_mqtl_bonferroni <- fread(input_bf_mqtls[[4]], sep = "\t", header = TRUE)  # 350,842
+# Check: one row per mQTL in each subset
+stopifnot(!anyDuplicated(mp_bn$mqtl), !anyDuplicated(cp_bn$mqtl),
+          !anyDuplicated(m_bn$mqtl),  !anyDuplicated(c_bn$mqtl))
 
+count_mqtls(mp_bn, "Bonferroni - paired mothers (mp)")
+count_mqtls(cp_bn, "Bonferroni - paired children (cp)")
+count_mqtls(m_bn,  "Bonferroni - all mothers (m)")
+count_mqtls(c_bn,  "Bonferroni - all children (c)")
 
-# Built "mQTL" (we don't use this for the final gwama is only for now)
-paired_transgenome_mqtl_bonferroni[, mqtl := paste0(variant_id, "_", phenotype_id)]
-paired_trans_mqtl_bonferroni[, mqtl := paste0(variant_id, "_", phenotype_id)]
-all_transgenome_mqtl_bonferroni[, mqtl := paste0(variant_id, "_", phenotype_id)]
-all_trans_mqtl_bonferroni[, mqtl := paste0(variant_id, "_", phenotype_id)]
+#==============================================================================#----
+# PAIRED SUBSETS: mp vs cp                                                     #----
+#==============================================================================#----
+cp_only_bn <- cp_bn[!(cp_bn$mqtl %in% mp_bn$mqtl), ]   # fetal only
+mp_only_bn <- mp_bn[!(mp_bn$mqtl %in% cp_bn$mqtl), ]   # maternal only
+mp_cp_bn   <- mp_bn[mp_bn$mqtl %in% cp_bn$mqtl, ]      # in both
 
-head(paired_transgenome_mqtl_bonferroni)
-#        variant_id phenotype_id         pval          b       b_se         af                      mqtl
-#             <char>       <char>        <num>      <num>      <num>      <num>                    <char>
-# 1: 1:26555779:C_G   cg07461501 1.183452e-14 -0.8490694 0.10595536 0.09123223 1:26555779:C_G_cg07461501
-# 2: 1:26560169:T_C   cg07461501 1.183452e-14 -0.8490694 0.10595536 0.09123223 1:26560169:T_C_cg07461501
-# 3: 1:43095926:G_A   cg26842801 5.122523e-20 -0.7859763 0.08136545 0.14628297 1:43095926:G_A_cg26842801
-# 4: 1:43102045:C_A   cg26842801 1.110750e-16 -0.7647666 0.08831067 0.12709832 1:43102045:C_A_cg26842801
-# 5: 1:43107175:T_C   cg26842801 9.908644e-19 -0.7592320 0.08179295 0.15048543 1:43107175:T_C_cg26842801
-# 6: 1:43123266:T_A   cg26842801 5.211875e-19 -0.7779726 0.08307211 0.14558472 1:43123266:T_A_cg26842801
+count_mqtls(cp_only_bn, "Paired - Bonferroni only in cp")
+count_mqtls(mp_only_bn, "Paired - Bonferroni only in mp")
+count_mqtls(mp_cp_bn,   "Paired - Bonferroni in mp and cp")
 
+# Check: the three groups add up to all mQTLs of each subset
+stopifnot(nrow(cp_only_bn) + nrow(mp_cp_bn) == nrow(cp_bn),
+          nrow(mp_only_bn) + nrow(mp_cp_bn) == nrow(mp_bn))
 
-#==============================================================================#
-#                        PAIRED SUBSET                                         #----
-#==============================================================================#
-#------------------------------------------------------------------------------#
-#                      SUMMARY TRANS (CHILD)                                   #----
-#------------------------------------------------------------------------------#
+fwrite(cp_only_bn, file.path(dir_in, "bn_only_cp_vs_mp.csv"))
+fwrite(mp_only_bn, file.path(dir_in, "bn_only_mp_vs_cp.csv"))
 
-# Paired - Unique IDs (SNPs and CpGs) exclusive to significant trans-mQTLs
-# mQTLs detected in the child (trans) analysis but NOT detected in the mother (transgenome) 
-paired_unique_trans_mqtl <- paired_trans_mqtl_bonferroni[!(mqtl %in% paired_transgenome_mqtl_bonferroni$mqtl), ]
+#==============================================================================#----
+# ALL SUBSETS: m vs c                                                          #----
+#==============================================================================#----
+c_only_bn <- c_bn[!(c_bn$mqtl %in% m_bn$mqtl), ]       # fetal only
+m_only_bn <- m_bn[!(m_bn$mqtl %in% c_bn$mqtl), ]       # maternal only
+m_c_bn    <- m_bn[m_bn$mqtl %in% c_bn$mqtl, ]          # in both
 
-length(paired_unique_trans_mqtl$mqtl) # 291,334
-length(unique(paired_unique_trans_mqtl$variant_id)) # 113,290 (SNPs)
-length(unique(paired_unique_trans_mqtl$phenotype_id)) # 3,956 (CpG)
+count_mqtls(c_only_bn, "All - Bonferroni only in c")
+count_mqtls(m_only_bn, "All - Bonferroni only in m")
+count_mqtls(m_c_bn,    "All - Bonferroni in m and c")
 
-write_csv(paired_unique_trans_mqtl, paired_output_summary_trans)
+stopifnot(nrow(c_only_bn) + nrow(m_c_bn) == nrow(c_bn),
+          nrow(m_only_bn) + nrow(m_c_bn) == nrow(m_bn))
 
+fwrite(c_only_bn, file.path(dir_in, "bn_only_c_vs_m.csv"))
+fwrite(m_only_bn, file.path(dir_in, "bn_only_m_vs_c.csv"))
 
-#------------------------------------------------------------------------------#
-#                 SUMMARY TRANSGENOME (MUM)                                    #----
-#------------------------------------------------------------------------------#
+#==============================================================================#----
+# SUGGESTIVE mQTLs IN ALL MOTHERS: OVERLAP WITH mp AND cp                      #----
+#==============================================================================#----
+# How many suggestive mQTLs of all mothers (m) are also suggestive in paired
+# mothers (mp; a subset of the same mothers) and in paired children (cp)
+m_sugg  <- fread(file.path(dir_in, "m",  "trans_mqtls_nocis_sugg_m.tsv.gz"))
+mp_sugg <- fread(file.path(dir_in, "mp", "trans_mqtls_nocis_sugg_mp.tsv.gz"))
+cp_sugg <- fread(file.path(dir_in, "cp", "trans_mqtls_nocis_sugg_cp.tsv.gz"))
 
-# Paired - Unique IDs (SNPs and CpGs) exclusive to significant transgenome-mqtls
-# mQTLs detected in the mother (transgenome) analysis but NOT detected in the children (trans) 
+m_sugg$mqtl  <- paste0(m_sugg$phenotype_id,  "_", m_sugg$variant_id)
+mp_sugg$mqtl <- paste0(mp_sugg$phenotype_id, "_", mp_sugg$variant_id)
+cp_sugg$mqtl <- paste0(cp_sugg$phenotype_id, "_", cp_sugg$variant_id)
 
-paired_unique_transgenome_mqtl <- paired_transgenome_mqtl_bonferroni[!(mqtl %in% paired_trans_mqtl_bonferroni$mqtl), ]
-#paired_unique_transgenome_CpGs = unique(paired_transgenome_mqtl_bonferroni$phenotype_id)
+m_sugg$in_mp_sugg <- m_sugg$mqtl %in% mp_sugg$mqtl
+m_sugg$in_cp_sugg <- m_sugg$mqtl %in% cp_sugg$mqtl
 
-length(paired_unique_transgenome_mqtl$mqtl) # 135 
-length(unique(paired_unique_transgenome_mqtl$variant_id)) # 121 
-length(unique(paired_unique_transgenome_mqtl$phenotype_id)) # 12 
+count_mqtls(m_sugg, "Suggestive - all mothers (m)")
+count_mqtls(m_sugg[m_sugg$in_mp_sugg, ], "  also suggestive in mp")
+count_mqtls(m_sugg[m_sugg$in_cp_sugg, ], "  also suggestive in cp")
+count_mqtls(m_sugg[m_sugg$in_mp_sugg & !m_sugg$in_cp_sugg, ], "  in mp, not in cp")
+count_mqtls(m_sugg[!m_sugg$in_mp_sugg & !m_sugg$in_cp_sugg, ], "  in neither mp nor cp")
+print(table(in_mp_sugg = m_sugg$in_mp_sugg, in_cp_sugg = m_sugg$in_cp_sugg))
 
-write_csv(paired_unique_transgenome_mqtl, paired_output_summary_transgenome)
-
-#------------------------------------------------------------------------------#
-#                 SUMMARY TRANS-TRANSGENOME                                    #----
-#------------------------------------------------------------------------------#
-
-# Paired - IDs in both trans-mqtls and transgenome-mqtls
-# SNP–CpG pairs significant in both transgenome and trans 
-paired_trans_and_transgenome_mqtl <- paired_transgenome_mqtl_bonferroni[(mqtl %in% paired_trans_mqtl_bonferroni$mqtl), ]
-
-length(paired_trans_and_transgenome_mqtl$variant_id) #23,646 unique shared mQTLs (SNP-CPG pair)
-length(unique(paired_trans_and_transgenome_mqtl$variant_id)) # 12,111 unique SNPs among this mQTLs
-length(unique(paired_trans_and_transgenome_mqtl$phenotype_id)) # 376 unique CpGs among this mQTLs
-
-# Info not saved. 
-# Trans - Transgenome Paired      
-# Paired : 23,646 Shared unique mQTLs - 12,111 SNPs and  376 CpGs
-
-
-
-#==============================================================================#
-#                        ALL  SUBSET                                           #----
-#==============================================================================#
-
-#------------------------------------------------------------------------------#
-#                      SUMMARY TRANS (CHILD)                                   #----
-#------------------------------------------------------------------------------#
-# All - Unique IDs (SNPs and CpGs) exclusive to significant trans-mqtls
-all_unique_trans_mqtl <- all_trans_mqtl_bonferroni[!(mqtl %in% all_transgenome_mqtl_bonferroni$mqtl), ]
-
-length(all_unique_trans_mqtl$mqtl) # 319,919
-length(unique(all_unique_trans_mqtl$variant_id)) # 121,946
-length(unique(all_unique_trans_mqtl$phenotype_id)) # 4,375
-
-write_csv(all_unique_trans_mqtl, all_output_summary_trans)
-
-#------------------------------------------------------------------------------#
-#                 SUMMARY TRANSGENOME (MUM)                                    #----
-#------------------------------------------------------------------------------#
-
-# All - Unique IDs (SNPs and CpGs) exclusive to significant transgenome-mqtls
-all_unique_transgenome_mqtl <- all_transgenome_mqtl_bonferroni[!(mqtl %in% all_trans_mqtl_bonferroni$mqtl), ]
-all_unique_transgenome_CpGs = unique(all_transgenome_mqtl_bonferroni$phenotype_id)
-
-length(all_unique_transgenome_mqtl$mqtl) # 97 
-length(unique(all_unique_transgenome_mqtl$variant_id)) # 73
-length(unique(all_unique_transgenome_mqtl$phenotype_id)) # 12
-
-write_csv(all_unique_transgenome_mqtl, all_output_summary_transgenome)
-
-#------------------------------------------------------------------------------#
-#                 SUMMARY TRANS-TRANSGENOME                                    #----
-#------------------------------------------------------------------------------#
-
-# All - IDs in both trans-mqtls and transgenome-mqtls
-all_trans_and_transgenome_mqtl <- all_transgenome_mqtl_bonferroni[(mqtl %in% all_trans_mqtl_bonferroni$mqtl), ]
-
-length(all_trans_and_transgenome_mqtl$variant_id) # 30,923
-length(unique(all_trans_and_transgenome_mqtl$variant_id)) # 17,097
-length(unique(all_trans_and_transgenome_mqtl$phenotype_id)) # 502
-
-
-# Trans - Transgenome all      
-# All  : 30,923 Shared unique mQTLs - 17,097 SNPs and  502 CpGs
-
-
-# Load mother and paired mother 
-all_m <- readRDS("file")
-pm <- readRDS("file")
-
-# get suggestive mqtl
-mqtl_m <- all_m[all_m$mqtl < sugg,]
-
-
-# look mqtl sggestive from all mothers present in paire cmothers 
-shared  <- all_m[(mqtl %in% paired_children$mqtl), ]
+fwrite(m_sugg, file.path(dir_in, "sugg_m_overlap_mp_cp.tsv.gz"), sep = "\t")
 
 #==============================================================================#----
 # END OF SCRIPT                                                                #----
 #==============================================================================#----
-

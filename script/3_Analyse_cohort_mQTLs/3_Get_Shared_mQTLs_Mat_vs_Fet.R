@@ -3,248 +3,127 @@
 # Maintainer: Joana Llauradó
 # Adapted Code From: Itziar Gonzalez, Nora Fernandez
 # Contact: joana.llaurado@isglobal.org
-# Created: November 2025, Updated September 2026                              
+# Created: November 2025, Updated December 2026
 #==============================================================================#
 
-# [DESCRIPTION]:  From those mQTLs surpassing Bopnferroni threshold Unique and Share Between Trans
-# ans Transgenome get different datasets based on 1) B value transgenome > trans, 2) P value transgnome < trans
-# 3) paris Snp-CpGs (mQLTs) with both codnicitons or 4) with at least one condition
-# Adapted from "07_unique_shared_trans_transgenome" from Nora&Itziar
+# [DESCRIPTION]: Exploratory, BiSC only. For mQTLs passing Bonferroni in both
+# the maternal and the fetal genotypes, compares the two associations, for the
+# paired subsets (mp vs cp) and the all subsets (m vs c). Four definitions of
+# a "stronger maternal" mQTL:
+#   1. higher_beta_mat : |beta| larger in the mothers than in the children
+#   2. lower_pval_mat  : P-value smaller in the mothers than in the children
+#   3. both_conds      : 1 and 2 (intersection, stricter)
+#   4. one_cond        : 1 or 2 (union, more inclusive)
+# Maternal and fetal effects come from separate models, and mother and child
+# genotypes are correlated (r ~ 0.5), so this is only descriptive; Step 8
+# separates them with mutually adjusted models. Not used downstream.
+# Adapted from "07_unique_shared_trans_transgenome" by Itziar & Nora.
 
-# [INPUT]: (We do for paired and unpaired analysis x2)
-# -  2 tsv Filtered mQTLs surpassing Bonferroni  with Bonferroni mQTLs (nocis)- one for trans and one for transgenome
+# [INPUT]: from 1_Get_Bonferroni_Suggestive_mQTLs.R
+# - results/3_Analyse_cohort_mQTLs/{mp,cp,m,c}/trans_mqtls_nocis_bn_{mp,cp,m,c}.tsv.gz
 
-# [OUTPUT]: 
-# .csv File with IDs and statistic for shared unique mQTLs with B value higher in transgenome
-# .csv File with IDs and statistic for shared unique mQTLs with P value smaller in transgenome
-
-#   - mqtl (i.e. 2:1049867:G_A cg27333274)
-#   - variant_id_transgenome   (i.e. 2:1049867:G_A)
-#   - phenotype_id_transgenome (i.e. cg27333274)
-#   - pval_transgenome (i.e.  7.53475e-19)
-#   - b_transgenome (i.e. -0.796221)
-#   - b_se_transgenome (i.e. 0.08545288)
-#   - af_transgenome (i.e. 0.8517588)
-#   - variant_id_trans (i.e. 2:1049867:G_A)
-#   - phenotype_id_trans (i.e. cg27333274)       
-#   - pval_trans (i.e. 1.624305e-16)               
-#   - b_trans (i.e. -0.7275314)                 
-#   - b_se_trans (i.e. 0.08451249)
-#   - af_trans (i.e. 0.8580402)
-#   - higher_beta_trans (i.e. TRUE)
-#   - lower_pval_transgenome (i.e. TRUE)  
+# [OUTPUT]: in results/3_Analyse_cohort_mQTLs/:
+# - bn_shared_mp_cp.csv : Bonferroni in both mp and cp
+# - bn_shared_m_c.csv   : Bonferroni in both m and c
+# One row per mQTL, columns:
+#   - mqtl (CpG_SNP, e.g. cg27333274_2:1049867:G_A)
+#   - variant_id_mat, phenotype_id_mat, pval_mat, b_mat, b_se_mat, af_mat
+#   - variant_id_fet, phenotype_id_fet, pval_fet, b_fet, b_se_fet, af_fet
+#   - higher_beta_mat, lower_pval_mat, both_conds, one_cond (TRUE/FALSE)
 
 #==============================================================================#----
 # SET UP                                                                       #----
 #==============================================================================#----
-library(readr)
+library(data.table)
+source("script/00_functions.R")   # count_mqtls()
 
-input_bf_mqtls <- c("results/files_chr_pos_refalt/paired_mum/paired_mum_transgenome_mqtls_nocis_bf.tsv",
-                    "results/files_chr_pos_refalt/paired_child/paired_child_trans_mqtls_nocis_bf.tsv",
-                    "results/files_chr_pos_refalt/all_mum/all_mum_transgenome_mqtls_nocis_bf.tsv",
-                    "results/files_chr_pos_refalt/all_child/all_child_trans_mqtls_nocis_bf.tsv")
+dir_in <- "results/3_Analyse_cohort_mQTLs"
 
-#==============================================================================#
-#                        PAIRED SUBSET                                         #----
-#==============================================================================#
+#==============================================================================#----
+# PAIRED SUBSETS: mp vs cp                                                     #----
+#==============================================================================#----
 
 #------------------------------------------------------------------------------#
-#                     LOAD DATA & BUILT mQTLs                                  #----
+#                     LOAD DATA & BUILD mQTL ID                                #----
 #------------------------------------------------------------------------------#
+mp_bn <- fread(file.path(dir_in, "mp", "trans_mqtls_nocis_bn_mp.tsv.gz"))
+cp_bn <- fread(file.path(dir_in, "cp", "trans_mqtls_nocis_bn_cp.tsv.gz"))
 
-# Load data- mother (transgenome) and child (trans) BF mQTLs 
-paired_transgenome_mqtl_bonf <- fread(input_bf_mqtls[[1]], sep = "\t", header = TRUE)
-paired_trans_mqtl_bonf <- fread(input_bf_mqtls[[2]], sep = "\t", header = TRUE)
-
-# Built mQTLs (same as script before, and we don't use this in gwama it's just for this)
-paired_trans_mqtl_bonf$mqtl = paste(paired_trans_mqtl_bonf$variant_id, paired_trans_mqtl_bonf$phenotype_id)
-paired_transgenome_mqtl_bonf$mqtl = paste(paired_transgenome_mqtl_bonf$variant_id, paired_transgenome_mqtl_bonf$phenotype_id)
+mp_bn$mqtl <- paste0(mp_bn$phenotype_id, "_", mp_bn$variant_id)
+cp_bn$mqtl <- paste0(cp_bn$phenotype_id, "_", cp_bn$variant_id)
 
 #------------------------------------------------------------------------------#
-#                        Merge trans and transgenome                           #----
+#                     MERGE MATERNAL AND FETAL                                 #----
 #------------------------------------------------------------------------------#
+# mQTLs present in both: one row per mQTL, maternal (_mat) and fetal (_fet) columns
+mp_cp_shared <- merge(x = mp_bn, y = cp_bn, by = "mqtl",
+                      suffixes = c("_mat", "_fet"), sort = FALSE)
 
-# Merge transgenome_mqtl_bonf and trans_mqtl_bonf database to search the mQTLs present in both datasets.
-paired_dm_sig <- merge(x = paired_transgenome_mqtl_bonf,
-                       y = paired_trans_mqtl_bonf,
-                       by = "mqtl",
-                       suffixes = c("_transgenome", "_trans"),
-                       sort = FALSE)
-
-
-dim(paired_dm_sig) # 23,646  -  OK, YES
+# Check: same N as the overlap in 2_Get_Cohort_Specific_mQTLs_Summary.R
+stopifnot(nrow(mp_cp_shared) == sum(mp_bn$mqtl %in% cp_bn$mqtl))
+count_mqtls(mp_cp_shared, "Paired - Bonferroni in mp and cp",
+            snp_col = "variant_id_mat", cpg_col = "phenotype_id_mat")
 
 #------------------------------------------------------------------------------#
-#              Analyze mQTLs in both trans and transgenome                     #----
+#                     COMPARE MATERNAL AND FETAL                               #----
 #------------------------------------------------------------------------------#
+mp_cp_shared$higher_beta_mat <- abs(mp_cp_shared$b_mat) > abs(mp_cp_shared$b_fet)
+mp_cp_shared$lower_pval_mat  <- mp_cp_shared$pval_mat < mp_cp_shared$pval_fet
+mp_cp_shared$both_conds      <- mp_cp_shared$higher_beta_mat & mp_cp_shared$lower_pval_mat
+mp_cp_shared$one_cond        <- mp_cp_shared$higher_beta_mat | mp_cp_shared$lower_pval_mat
 
-# DEFINITION 1: mQTLs SIGNIFICANCE BASED ON BETA (EFFECT)
-# Create a column named "higher_beta_trans" to identify the mQTLs with higher beta-value in transgenome compared to trans
-paired_dm_sig[, higher_beta_trans := abs(b_transgenome) > abs(b_trans)]
+count_mqtls(mp_cp_shared[mp_cp_shared$higher_beta_mat, ], "  1. |beta| mp > cp",
+            snp_col = "variant_id_mat", cpg_col = "phenotype_id_mat")
+count_mqtls(mp_cp_shared[mp_cp_shared$lower_pval_mat, ],  "  2. P mp < cp",
+            snp_col = "variant_id_mat", cpg_col = "phenotype_id_mat")
+count_mqtls(mp_cp_shared[mp_cp_shared$both_conds, ],      "  3. both",
+            snp_col = "variant_id_mat", cpg_col = "phenotype_id_mat")
+count_mqtls(mp_cp_shared[mp_cp_shared$one_cond, ],        "  4. at least one",
+            snp_col = "variant_id_mat", cpg_col = "phenotype_id_mat")
 
-# Filter the data where 'higher_beta_trans' is TRUE
-dm_sig_true <- paired_dm_sig[higher_beta_trans == TRUE] # 197
-write_csv(dm_sig_true, "results/files_chr_pos_refalt/paired_dm_sig_true.csv")
+fwrite(mp_cp_shared, file.path(dir_in, "bn_shared_mp_cp.csv"))
 
-# Show the dimensions
-dm_sig_true_unique = unique(dm_sig_true$phenotype_id_trans)  # 16
-dm_sig_true_SNP_unique = unique(dm_sig_true$variant_id_transgenome)  # 380
-dm_sig_true_mQTL_unique = unique(dm_sig_true$mqtl)  # 809
-
-# N pairs = 809 (16 CpGs significant)
-# dm_sig_true_unique "cg27333274"
-# dm_sig_true_SNP_unique "2:1049867:G_A"
-# dm_sig_true_mQTL_unique "2:1049867:G_A cg27333274" 
-
-
-# DEFINITION 2: mQTLs SIGNIFICANCE BASED ON PVALUE 
-# Common mQTLs with lower pvalue in transgenome than in trans
-paired_dm_sig[, lower_pval_transgenome := pval_trans > pval_transgenome]
-# Filter the data where 'p value trans higher' is TRUE
-dm_sig_p_true <- paired_dm_sig[lower_pval_transgenome == TRUE] #981
-# Alternative: table(paired_dm_sig[, lower_pval_transgenome]) # FALSE = 10357, TRUE=221
-
-write_csv(dm_sig_p_true, "results/files_chr_pos_refalt/paired_dm_sig_p_true.csv")
-
-head(dm_sig_p_true)
-# mqtl variant_id_transgenome phenotype_id_transgenome pval_transgenome b_transgenome b_se_transgenome af_transgenome variant_id_trans
-# <char>                 <char>                   <char>            <num>         <num>            <num>          <num>           <char>
-#   1: 2:1049867:G_A cg27333274          2:1049867:G_A               cg27333274     7.534750e-19     -0.796221       0.08545288      0.8517588    2:1049867:G_A
-# 2: 2:1050007:C_G cg27333274          2:1050007:C_G               cg27333274     1.318552e-18     -0.792570       0.08572537      0.8526449    2:1050007:C_G
-# 3: 2:1050109:G_A cg27333274          2:1050109:G_A               cg27333274     7.534750e-19     -0.796221       0.08545288      0.8517588    2:1050109:G_A
-# 4: 2:1050181:C_T cg27333274          2:1050181:C_T               cg27333274     7.534750e-19     -0.796221       0.08545288      0.8517588    2:1050181:C_T
-# 5: 2:1050399:A_G cg27333274          2:1050399:A_G               cg27333274     7.534750e-19     -0.796221       0.08545288      0.8517588    2:1050399:A_G
-# 6: 2:1050654:T_C cg27333274          2:1050654:T_C               cg27333274     7.534750e-19     -0.796221       0.08545288      0.8517588    2:1050654:T_C
-# phenotype_id_trans   pval_trans    b_trans b_se_trans  af_trans higher_beta_trans lower_pval_transgenome
-# <char>        <num>      <num>      <num>     <num>            <lgcl>                 <lgcl>
-#   1:         cg27333274 1.624305e-16 -0.7275314 0.08451249 0.8580402              TRUE                   TRUE
-# 2:         cg27333274 1.624305e-16 -0.7275314 0.08451249 0.8580402              TRUE                   TRUE
-# 3:         cg27333274 1.624305e-16 -0.7275314 0.08451249 0.8580402              TRUE                   TRUE
-# 4:         cg27333274 1.624305e-16 -0.7275314 0.08451249 0.8580402              TRUE                   TRUE
-# 5:         cg27333274 1.624305e-16 -0.7275314 0.08451249 0.8580402              TRUE                   TRUE
-# 6:         cg27333274 1.008907e-16 -0.7315577 0.08434955 0.8583960              TRUE                   TRUE
-
-# Show the dimensions
-dm_sig_p_true_unique = unique(dm_sig_p_true$phenotype_id_trans) # 16
-dm_sig_p_true_SNP_unique = unique(dm_sig_p_true$variant_id_trans) # 385
-dm_sig_p_true_mQTL_unique = unique(dm_sig_p_true$mqtl) # 981
-
-# N pairs p value = 981 (16 CpGs significant)
-
-
-
-# DEFINITION 3: mQTLs SIGNIFICANCE BASED ON BOTH EFFECT (BETAT) AND PVALUE 
-# Intersection - more strict
-# Get mQTLs showing both conditions
-paired_dm_sig[, both_conds := higher_beta_trans & lower_pval_transgenome]
-# Alternative: table(paired_dm_sig[, both_conds]) 
-
-# Show dimensions
-both_conds_CpG =(paired_dm_sig[both_conds == TRUE, ]) # 771
-print(length(unique(both_conds_CpG$variant_id_transgenome))) # 370
-print(length(unique(both_conds_CpG$phenotype_id_transgenome))) # 15
-
-# N pairs p value tg < trans AND B tg > trans = 370 SNP-CpG pairs (mQTLs) - 15 CpGs
-
-
-# DEFFINITION 4: mQTLs where transgenome is stronger by at least one metric
-# Union - more inlcusive
-paired_dm_sig[, one_cond := higher_beta_trans | lower_pval_transgenome]
-# Alternative: table(paired_dm_sig[, one_cond]) FALSE=10344 TRUE=234
-
-# Show dimensions
-one_cond_CpG=(paired_dm_sig[one_cond == TRUE, ]) # 1019
-print(length(unique(one_cond_CpG$variant_id_transgenome))) # 395
-print(length(unique(one_cond_CpG$phenotype_id_transgenome))) # 17
-
-# N pairs p value tg < trans OR B tg > trans = 395 SNP-CpG pairs (mQTLs) - 17 CpGs
-
-#==============================================================================#
-#                        ALL  SUBSET                                           #----
-#==============================================================================#
-# Load data- mother (transgenome) and child (trans) BF mQTLs 
-all_transgenome_mqtl_bonf <- fread(input_bf_mqtls[[3]], sep = "\t", header = TRUE)
-all_trans_mqtl_bonf <- fread(input_bf_mqtls[[4]], sep = "\t", header = TRUE)
-
-# Built mQTLs
-all_trans_mqtl_bonf$mqtl = paste(all_trans_mqtl_bonf$variant_id, all_trans_mqtl_bonf$phenotype_id)
-all_transgenome_mqtl_bonf$mqtl = paste(all_transgenome_mqtl_bonf$variant_id, all_transgenome_mqtl_bonf$phenotype_id)
+#==============================================================================#----
+# ALL SUBSETS: m vs c                                                          #----
+#==============================================================================#----
 
 #------------------------------------------------------------------------------#
-#                        Merge trans and transgenome                           #----
+#                     LOAD DATA & BUILD mQTL ID                                #----
 #------------------------------------------------------------------------------#
-# Merge transgenome_mqtl_bonf and trans_mqtl_bonf database to search the mQTLs present in both datasets.
-all_dm_sig <- merge(x = all_transgenome_mqtl_bonf,
-                y = all_trans_mqtl_bonf,
-                by = "mqtl",
-                suffixes = c("_transgenome", "_trans"),
-                sort = FALSE)
+m_bn <- fread(file.path(dir_in, "m", "trans_mqtls_nocis_bn_m.tsv.gz"))
+c_bn <- fread(file.path(dir_in, "c", "trans_mqtls_nocis_bn_c.tsv.gz"))
 
-
-dim(all_dm_sig) # 30,923 -  OK, YES
+m_bn$mqtl <- paste0(m_bn$phenotype_id, "_", m_bn$variant_id)
+c_bn$mqtl <- paste0(c_bn$phenotype_id, "_", c_bn$variant_id)
 
 #------------------------------------------------------------------------------#
-#              Analyze mQTLs in both trans and transgenome                     #----
+#                     MERGE MATERNAL AND FETAL                                 #----
 #------------------------------------------------------------------------------#
+m_c_shared <- merge(x = m_bn, y = c_bn, by = "mqtl",
+                    suffixes = c("_mat", "_fet"), sort = FALSE)
 
-# DEFINITION 1: mQTLs SIGNIFICANCE BASED ON BETA (EFFECT)
-# Create a column named "higher_beta_trans" to identify the mQTLs with higher beta-value in transgenome compared to trans
-all_dm_sig[, higher_beta_trans := abs(b_transgenome) > abs(b_trans)] # 30923
+stopifnot(nrow(m_c_shared) == sum(m_bn$mqtl %in% c_bn$mqtl))
+count_mqtls(m_c_shared, "All - Bonferroni in m and c",
+            snp_col = "variant_id_mat", cpg_col = "phenotype_id_mat")
 
-# Filter the data where 'higher_beta_trans' is TRUE
-dm_sig_true <- all_dm_sig[higher_beta_trans == TRUE] # 440
-write_csv(dm_sig_true, "results/files_chr_pos_refalt/all_dm_sig_true.csv")
+#------------------------------------------------------------------------------#
+#                     COMPARE MATERNAL AND FETAL                               #----
+#------------------------------------------------------------------------------#
+m_c_shared$higher_beta_mat <- abs(m_c_shared$b_mat) > abs(m_c_shared$b_fet)
+m_c_shared$lower_pval_mat  <- m_c_shared$pval_mat < m_c_shared$pval_fet
+m_c_shared$both_conds      <- m_c_shared$higher_beta_mat & m_c_shared$lower_pval_mat
+m_c_shared$one_cond        <- m_c_shared$higher_beta_mat | m_c_shared$lower_pval_mat
 
-# Show the dimensions
-dm_sig_true_unique = unique(dm_sig_true$phenotype_id_trans)  # 15
-dm_sig_true_SNP_unique = unique(dm_sig_true$variant_id_transgenome)  # 266 pairs
-dm_sig_true_mQTL_unique = unique(dm_sig_true$mqtl)  # 440
+count_mqtls(m_c_shared[m_c_shared$higher_beta_mat, ], "  1. |beta| m > c",
+            snp_col = "variant_id_mat", cpg_col = "phenotype_id_mat")
+count_mqtls(m_c_shared[m_c_shared$lower_pval_mat, ],  "  2. P m < c",
+            snp_col = "variant_id_mat", cpg_col = "phenotype_id_mat")
+count_mqtls(m_c_shared[m_c_shared$both_conds, ],      "  3. both",
+            snp_col = "variant_id_mat", cpg_col = "phenotype_id_mat")
+count_mqtls(m_c_shared[m_c_shared$one_cond, ],        "  4. at least one",
+            snp_col = "variant_id_mat", cpg_col = "phenotype_id_mat")
 
-# N pairs = 266 (15 CpGs significant)
-# dm_sig_true_unique "cg27333274"
-# dm_sig_true_SNP_unique "2:1049867:G_A"
-# dm_sig_true_mQTL_unique "2:1049867:G_A cg27333274" 
-
-
-# DEFINITION 2: mQTLs SIGNIFICANCE BASED ON PVALUE 
-# Common mQTLs with lower pvalue in transgenome than in trans
-all_dm_sig[, lower_pval_transgenome := pval_trans > pval_transgenome]
-# Filter the data where 'p value trans higher' is TRUE
-dm_sig_p_true <- all_dm_sig[lower_pval_transgenome == TRUE] # 1240
-# Alternative: table(all_dm_sig[, lower_pval_transgenome]) # 
-write_csv(dm_sig_p_true, "results/files_chr_pos_refalt/all_dm_sig_p_true.csv")
-
-# Show the dimensions
-dm_sig_p_true_unique = unique(dm_sig_p_true$phenotype_id_trans) # 24
-dm_sig_p_true_SNP_unique = unique(dm_sig_p_true$variant_id_trans) # 425
-dm_sig_p_true_mQTL_unique = unique(dm_sig_p_true$mqtl) # 1240
-
-# N pairs p value = 425 (24 CpGs significant)
-
-# DEFINITION 3: mQTLs SIGNIFICANCE BASED ON BOTH EFFECT (BETAT) AND PVALUE 
-# Intersection - more strict
-# Get mQTLs showing both conditions
-all_dm_sig[, both_conds := higher_beta_trans & lower_pval_transgenome]
-# Alternative: table(all_dm_sig[, both_conds]) 
-
-# Show dimensions
-both_conds_CpG =(all_dm_sig[both_conds == TRUE, ]) # 439
-print(length(unique(both_conds_CpG$variant_id_transgenome))) # 265
-print(length(unique(both_conds_CpG$phenotype_id_transgenome))) # 15
-
-# N pairs p value tg < trans AND B tg > trans = 265 SNP-CpG pairs (mQTLs) - 15 CpGs
-
-# DEFFINITION 4: mQTLs where transgenome is stronger by at least one metric
-# Union - more inlcusive
-all_dm_sig[, one_cond := higher_beta_trans | lower_pval_transgenome]
-# Alternative: table(all_dm_sig[, one_cond]) 
-
-# Show dimensions
-one_cond_CpG=(all_dm_sig[one_cond == TRUE, ]) # 1241
-print(length(unique(one_cond_CpG$variant_id_transgenome))) # 426
-print(length(unique(one_cond_CpG$phenotype_id_transgenome))) # 24
-
-# N pairs p value tg < trans OR B tg > trans = 426 SNP-CpG pairs (mQTLs) - 24 CpGs
+fwrite(m_c_shared, file.path(dir_in, "bn_shared_m_c.csv"))
 
 #==============================================================================#----
 # END OF SCRIPT                                                                #----

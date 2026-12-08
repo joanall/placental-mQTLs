@@ -9,6 +9,29 @@
 #   source("script/00_functions.R")
 
 #==============================================================================#----
+# THRESHOLDS                                                                   #----
+#==============================================================================#----
+# Significance thresholds used across the project
+p_sugg <- 5e-8      # suggestive (genome-wide)
+p_bonf <- 1.2e-14   # Bonferroni: 0.05 / (5,075,839 SNPs x 790,664 CpGs) = 1.25e-14, rounded down
+
+#==============================================================================#----
+# COUNTS                                                                       #----
+#==============================================================================#----
+# count_mqtls(): prints the number of mQTLs (rows), unique SNPs and unique CpGs
+# of a results table, and returns them invisibly as a named vector
+count_mqtls <- function(df, label, snp_col = "variant_id", cpg_col = "phenotype_id") {
+  n_mqtl <- c(n_mqtls = nrow(df),
+              n_snps  = length(unique(df[[snp_col]])),
+              n_cpgs  = length(unique(df[[cpg_col]])))
+  cat(sprintf("%-40s mQTLs = %s | SNPs = %s | CpGs = %s\n", label,
+              format(n_mqtl[["n_mqtls"]], big.mark = ","),
+              format(n_mqtl[["n_snps"]],  big.mark = ","),
+              format(n_mqtl[["n_cpgs"]],  big.mark = ",")))
+  invisible(n_mqtl)
+}
+
+#==============================================================================#----
 # ASSOCIATION TESTS                                                            #----
 #==============================================================================#----
 # Test association of each component with each covariate:
