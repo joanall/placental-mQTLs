@@ -68,16 +68,27 @@ stopifnot(all(unlist(cpg_sets) %in% all_cpg))
 #==============================================================================#----
 # 1. TF target gene sets (MSigDB C3)                                           #----
 #==============================================================================#----
-# msigdbr >= 10 uses collection / subcollection and ncbi_gene; older versions
-# use category / subcategory and entrez_gene
-get_msig <- function(subcol) {
+# Subcollection names differ between msigdbr versions (e.g. TFT:TFT_Legacy in
+# older versions, TFT:TFT_LEGACY in newer ones), so they are looked up in the
+# installed version. msigdbr >= 10 uses collection / subcollection and
+# ncbi_gene; older versions use category / subcategory and entrez_gene.
+msig_cols <- as.data.frame(msigdbr_collections())
+subcol_col <- intersect(c("gs_subcollection", "gs_subcat"), colnames(msig_cols))[1]
+msig_tft <- unique(msig_cols[[subcol_col]][grepl("^TFT", msig_cols[[subcol_col]])])
+msig_tft                                           # TF subcollections available
+
+get_msig <- function(pattern) {
+  subcol <- msig_tft[grepl(pattern, msig_tft, ignore.case = TRUE)][1]
+  if (is.na(subcol)) stop("No MSigDB subcollection matching ", pattern, "; available: ",
+                          paste(msig_tft, collapse = ", "))
   m <- tryCatch(msigdbr(species = "Homo sapiens", collection = "C3", subcollection = subcol),
                 error = function(e) msigdbr(species = "Homo sapiens", category = "C3", subcategory = subcol))
   id_col <- intersect(c("ncbi_gene", "entrez_gene"), colnames(m))[1]
-  stopifnot(!is.na(id_col))
+  stopifnot(!is.na(id_col), nrow(m) > 0)
+  cat(subcol, ":", length(unique(m$gs_name)), "gene sets\n")
   split(as.character(m[[id_col]]), m$gs_name)
 }
-tf_sets <- list(GTRD = get_msig("TFT:GTRD"), TFT_Legacy = get_msig("TFT:TFT_Legacy"))
+tf_sets <- list(GTRD = get_msig("GTRD"), TFT_Legacy = get_msig("LEGACY"))
 sapply(tf_sets, length)                            # gene sets per database
 
 #==============================================================================#----

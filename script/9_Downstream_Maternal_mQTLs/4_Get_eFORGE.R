@@ -10,7 +10,7 @@
 # maternal compared in step 8 (S0-S4; final = S4). eFORGE tests whether the
 # CpGs overlap DNase I hotspots, histone marks or chromatin states of a cell
 # type more than expected, against background EPIC probes matched for gene
-# region and CpG island position (binomial test, BH q-values).
+# region and CpG island position (binomial test, Benjamini-Yekutieli q-values).
 # eFORGE has no R package, so this script has two parts:
 #   PART 1 (run first): writes one probe list per scenario for the web tool
 #   PART 2 (run after eFORGE): reads the tables downloaded from eFORGE and

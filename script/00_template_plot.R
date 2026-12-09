@@ -105,6 +105,10 @@ col_scenario <- c(S0 = "#FEC44F",
                   S3 = "#CC4C02",
                   S4 = "#993404")
 
+# Selected trans fetal hotspots (Step 10) - Tol muted, distinct from maternal
+# orange and fetal blue
+col_hotspot <- c("#882255", "#117733", "#44AA99", "#CC6677", "#332288", "#999933")
+
 # Direction of the effect on DNAm - PRGn ends (purple / green), so it is not
 # confused with maternal (orange) or fetal (blue)
 col_dnam_dir <- c(hyper = "#762A83",   # higher DNAm
