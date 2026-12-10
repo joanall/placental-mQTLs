@@ -53,19 +53,20 @@ get_summ <- function(df) {
 # Paired mothers (mp)                                                          #----
 #==============================================================================#----
 # 1. Load data 
-mqtl_mp <- readRDS("results/6_Charact_Meta_mQTLs/mp/mqtl_meta_charact_mp.rds")
+mqtl_mp <- readRDS("results/6_Charact_Meta_mQTLs/mqtl_meta_charact_mp.rds")
 
 # 2. Get summary for all mqtls - Table 1 
 summ_mp_all <- get_summ(mqtl_mp)
 
 # 3. Get summary for trans_d mqtls - Table 2
-summ_mp_trans_d <- get_summ(mqtl_mp[mqtl_mp$mqtl_type == "trans_d", ])
+summ_mp_trans_d  <- get_summ(mqtl_mp[mqtl_mp$mqtl_type == "trans_d", ])
 
 # 4. Get summary for trans_s mqtls - Table 3 
-summ_mp_trans_s <- get_summ(mqtl_mp[mqtl_mp$mqtl_type == "trans_s", ])
+summ_mp_trans_s  <- get_summ(mqtl_mp[mqtl_mp$mqtl_type == "trans_s", ])
 
 # 5. Get summary for cis_long mqtls - Table 4 
 summ_mp_cis_long <- get_summ(mqtl_mp[mqtl_mp$mqtl_type == "cis_long", ])
+
 
 # 6. Get all in one df and save 
 summ_final_mp <- data.frame(
@@ -86,13 +87,14 @@ mqtl_cp <- readRDS("results/6_Charact_Meta_mQTLs/cp/mqtl_meta_charact_cp.rds")
 summ_cp_all <- get_summ(mqtl_cp)
 
 # 3. Get summary for trans_d mqtls - Table 2
-summ_cp_trans_d <- get_summ(mqtl_cp[ , mqtl_cp$mqtl_type == "trans_d"])
+summ_cp_trans_d  <- get_summ(mqtl_cp[mqtl_cp$mqtl_type == "trans_d", ])
 
 # 4. Get summary for trans_s mqtls - Table 3 
-summ_cp_trans_s <- get_summ(mqtl_cp[ ,mqtl_cp$mqtl_type == "trans_s"])
+summ_cp_trans_s  <- get_summ(mqtl_cp[mqtl_cp$mqtl_type == "trans_s", ])
 
 # 5. Get summary for cis_long mqtls - Table 4 
-summ_cp_cis_long <- get_summ(mqtl_cp[ ,mqtl_cp$mqtl_type == "trans_d"])
+summ_cp_cis_long <- get_summ(mqtl_cp[mqtl_cp$mqtl_type == "cis_long", ])
+
 
 # 6. Get all in one df and save 
 summ_final_cp <- data.frame(
@@ -116,13 +118,13 @@ mqtl_m <- readRDS("results/6_Charact_Meta_mQTLs/m/mqtl_meta_charact_m.rds")
 summ_m_all <- get_summ(mqtl_m)
 
 # 3. Get summary for trans_d mqtls - Table 2
-summ_m_trans_d <- get_summ(mqtl_m[ , mqtl_m$mqtl_type == "trans_d"])
+summ_m_trans_d   <- get_summ(mqtl_m[mqtl_m$mqtl_type == "trans_d", ])
 
 # 4. Get summary for trans_s mqtls - Table 3 
-summ_m_trans_s <- get_summ(mqtl_m[ ,mqtl_m$mqtl_type == "trans_s"])
+summ_m_trans_s   <- get_summ(mqtl_m[mqtl_m$mqtl_type == "trans_s", ])
 
 # 5. Get summary for cis_long mqtls - Table 4 
-summ_m_cis_long <- get_summ(mqtl_m[ ,mqtl_m$mqtl_type == "trans_d"])
+summ_m_cis_long  <- get_summ(mqtl_m[mqtl_m$mqtl_type == "cis_long", ])
 
 # 6. Get all in one df and save 
 summ_final_m <- data.frame(

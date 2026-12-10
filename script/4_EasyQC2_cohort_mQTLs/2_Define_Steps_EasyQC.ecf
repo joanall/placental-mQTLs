@@ -32,12 +32,12 @@ EASYIN	--fileIn results/2_BiSC_mQTLs/cp/trans_mqtls_nocis_cp.tsv.gz
 EASYIN	--fileIn results/2_BiSC_mQTLs/m/trans_mqtls_nocis_m.tsv.gz
 		    --fileInShortName bisc_m
 		    --fileInTag bisc_m
-		    --astrSetNumCol N=463	
+		    --astrSetNumCol N=527	
 
 EASYIN	--fileIn results/2_BiSC_mQTLs/c/trans_mqtls_nocis_c.tsv.gz
 		    --fileInShortName bisc_c
 		    --fileInTag bisc_c
-		    --astrSetNumCol N=527
+		    --astrSetNumCol N=463
 		    
 ################################################################################
 #                                  RUN                                         #

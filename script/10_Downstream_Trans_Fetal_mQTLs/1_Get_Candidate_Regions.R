@@ -78,6 +78,7 @@ table(mqtl_bn$mqtl_type)
 mqtl_tr <- mqtl_bn[mqtl_bn$mqtl_type %in% trans_types, ]
 cat("Trans: mQTLs", nrow(mqtl_tr), "| loci", length(unique(mqtl_tr$snp_locus)),
     "| CpGs", length(unique(mqtl_tr$cpg)), "\n")
+# Trans: mQTLs 194926 | loci 890 | CpGs 3122 
 
 #==============================================================================#----
 # 1. Locus boundaries (FUMA, 4 jobs renumbered as in step 7)                   #----
