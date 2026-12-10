@@ -26,11 +26,23 @@
 #   Classification in BiSC alone, for comparison (script 5):
 #   results/8_Maternal_mQTLs/res_lm_cand_mat_mQTLs_class.rds
 
-# [OUTPUT]:
-# - results/8_Maternal_mQTLs/meta_lm_cand_mat_mQTLs_class.rds : all candidates, origin_meta
-# - results/8_Maternal_mQTLs/true_mat_mqtls_meta.rds          : final true maternal mQTLs
-# - results/8_Maternal_mQTLs/true_maternal_final_meta.xlsx    : sheets mqtls, cpgs
-# - in results/8_Maternal_mQTLs/plots_true_maternal_meta/:
+# Any scenario of script 9 can be run, to compare the plots, by giving its
+# name as argument (default: the main definition, S4):
+#   Rscript script/8_Maternal_Effects_Analysis/11_Get_Final_True_Maternal_mQTLs.R S5_S4_ratio2
+# or for all scenarios:
+#   for s in S0_mat1e5_fet1e5 S1_fet005 S2_mat1e8_fet005 S3_fet005_consist \
+#            S4_mat1e8_fet005_consist S5_S4_ratio2 S6_S4_beta02 S7_S3_ratio2 S8_S3_beta02; do
+#     Rscript script/8_Maternal_Effects_Analysis/11_Get_Final_True_Maternal_mQTLs.R $s; done
+# Each scenario writes to its own folder, final_<scenario>/. The main
+# definition (scenario_main) is also saved in results/8_Maternal_mQTLs/,
+# where step 9 reads it.
+
+# [OUTPUT]: in results/8_Maternal_mQTLs/final_<scenario>/:
+# - meta_lm_cand_mat_mQTLs_class.rds : all candidates, origin_meta
+# - true_mat_mqtls_meta.rds          : true maternal mQTLs of the scenario
+# - true_maternal_final_meta.xlsx    : sheets mqtls, cpgs
+# - for the main definition only, copies of the two .rds files in results/8_Maternal_mQTLs/
+# - in plots/:
 #   scatter_mat_fet_meta.png, forest_summary_true_maternal_meta.png,
 #   forest_true_maternal_meta.pdf, representatives_true_maternal_meta.csv,
 #   scatter_labelled_true_maternal_meta.png, hist_pval_fet_true_maternal_meta.png
@@ -43,12 +55,17 @@ source("script/00_functions.R")
 library(ggplot2)
 library(ggrepel)
 
-dir_out   <- "results/8_Maternal_mQTLs"
-dir_plots <- file.path(dir_out, "plots_true_maternal_meta")
-dir.create(dir_plots, recursive = TRUE, showWarnings = FALSE)
+# Main definition of true maternal (scenarios compared in script 9), used
+# downstream (step 9); another scenario can be given as argument
+scenario_main  <- "S4_mat1e8_fet005_consist"
+args           <- commandArgs(trailingOnly = TRUE)
+scenario_final <- if (length(args) > 0) args[1] else scenario_main
+cat("Scenario:", scenario_final, ifelse(scenario_final == scenario_main, "(main)", ""), "\n")
 
-# Final definition of true maternal (scenarios compared in script 9)
-scenario_final <- "S4_mat1e8_fet005_consist"
+dir_out   <- "results/8_Maternal_mQTLs"
+dir_final <- file.path(dir_out, paste0("final_", scenario_final))
+dir_plots <- file.path(dir_final, "plots")
+dir.create(dir_plots, recursive = TRUE, showWarnings = FALSE)
 
 # Colours (col_mat, col_fet, col_class) come from 00_template_plot.R
 cls_levels <- names(col_class)
@@ -67,6 +84,7 @@ table(res$origin_meta, useNA = "ifany")
 # S4: maternal 84, maternal_inconsistent 1, both 509 (fetal / none change with the
 # fixed fetal threshold of script 9; previously fetal 57, none 924)
 is_mat <- res$origin_meta == "maternal"
+if (sum(is_mat) == 0) stop("No true maternal mQTLs in ", scenario_final, ": nothing to save or plot")
 
 # 1.1 Direction of the maternal effect in BiSC and INMA (all "++" / "--" by definition)
 table(res$direction_lm_mat[is_mat])
@@ -92,10 +110,14 @@ table(BiSC = class_bisc$origin_adj[match(res$mQTL, class_bisc$mQTL)],
 #==============================================================================#----
 # 2. Save                                                                      #----
 #==============================================================================#----
-saveRDS(res, file.path(dir_out, "meta_lm_cand_mat_mQTLs_class.rds"))
-
 true_mat_meta <- res[is_mat, ]
-saveRDS(true_mat_meta, file.path(dir_out, "true_mat_mqtls_meta.rds"))
+saveRDS(res,           file.path(dir_final, "meta_lm_cand_mat_mQTLs_class.rds"))
+saveRDS(true_mat_meta, file.path(dir_final, "true_mat_mqtls_meta.rds"))
+# Main definition: also in results/8_Maternal_mQTLs/, read by step 9
+if (scenario_final == scenario_main) {
+  saveRDS(res,           file.path(dir_out, "meta_lm_cand_mat_mQTLs_class.rds"))
+  saveRDS(true_mat_meta, file.path(dir_out, "true_mat_mqtls_meta.rds"))
+}
 
 c(n_mqtl  = nrow(true_mat_meta),
   n_cpg   = length(unique(true_mat_meta$CpG)),
@@ -122,7 +144,7 @@ tab_cpg <- tab_cpg[order(tab_cpg$pval_lm_mat), ]
 colnames(tab_cpg)[colnames(tab_cpg) == "snp_key"] <- "snp_key_top"
 
 writexl::write_xlsx(list(mqtls = tab_mqtl, cpgs = tab_cpg),
-                    file.path(dir_out, "true_maternal_final_meta.xlsx"))
+                    file.path(dir_final, "true_maternal_final_meta.xlsx"))
 
 #==============================================================================#----
 # 3. Plots of the final true maternal mQTLs                                    #----
