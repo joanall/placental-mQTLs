@@ -96,14 +96,20 @@ col_class <- c(maternal              = col_mat,
                maternal_inconsistent = "#FEC44F",   # light orange
                both                  = "#555555",
                fetal                 = col_fet,
-               none                  = "#CCCCCC")
+               none                  = "#CCCCCC",
+               maternal_small_effect = "#D9C3A5")   # beige: maternal by P, effect too small
 
-# Definitions of true maternal (Step 8, scenarios S0-S4) - YlOrBr: darker = stricter
+# Definitions of true maternal (Step 8, scenarios S0-S8) - YlOrBr (S0-S6, darker
+# = stricter), tan / brown for S7-S8 (effect-size rules on S3)
 col_scenario <- c(S0 = "#FEC44F",
                   S1 = "#FB9A29",
                   S2 = "#EC7014",
                   S3 = "#CC4C02",
-                  S4 = "#993404")
+                  S4 = "#993404",
+                  S5 = "#662506",
+                  S6 = "#3B1502",
+                  S7 = "#C9A27E",   # S3-based effect scenarios: tan / brown
+                  S8 = "#8C6239")
 
 # Selected trans fetal hotspots (Step 10) - Tol muted, distinct from maternal
 # orange and fetal blue

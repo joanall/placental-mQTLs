@@ -17,8 +17,15 @@
 #        S2_mat1e8_fet005         maternal P < 1e-8, fetal P >= 0.05
 #        S3_fet005_consist        S1 + same direction in BiSC and INMA, Q P >= 0.05
 #        S4_mat1e8_fet005_consist S2 + same direction in BiSC and INMA, Q P >= 0.05
+#        S5_S4_ratio2             S4 + maternal effect >= 2 x fetal effect
+#                                 (|coef_lm_mat| >= 2 |coef_lm_fet|, adjusted, meta)
+#        S6_S4_beta02             S4 + maternal effect >= 0.2 SD of RNT DNAm per
+#                                 effect allele (|coef_lm_mat| >= 0.2)
+#        S7_S3_ratio2             S3 + maternal effect >= 2 x fetal effect
+#        S8_S3_beta02             S3 + |coef_lm_mat| >= 0.2
 #      maternal: maternal P < thr_mat and fetal P >= thr_fet (+ consistency
-#                if required; failing it = "maternal_inconsistent")
+#                if required; failing it = "maternal_inconsistent"; + effect
+#                size if required; failing it = "maternal_small_effect")
 #      both:     maternal P < thr_mat and fetal P < thr_fet
 #      fetal:    maternal P >= thr_mat and fetal P < 1e-5 (same in every
 #                scenario, so the fetal class is comparable across S0-S4)
@@ -123,10 +130,13 @@ res$mlogp_fet <- -log10(res$pval_lm_fet)
 #==============================================================================#----
 scenarios <- data.frame(
   name       = c("S0_mat1e5_fet1e5", "S1_fet005", "S2_mat1e8_fet005",
-                 "S3_fet005_consist", "S4_mat1e8_fet005_consist"),
-  thr_mat    = c(1e-5, 1e-5, 1e-8, 1e-5, 1e-8),
-  thr_fet    = c(1e-5, 0.05, 0.05, 0.05, 0.05),
-  consistent = c(FALSE, FALSE, FALSE, TRUE, TRUE)
+                 "S3_fet005_consist", "S4_mat1e8_fet005_consist",
+                 "S5_S4_ratio2", "S6_S4_beta02", "S7_S3_ratio2", "S8_S3_beta02"),
+  thr_mat    = c(1e-5, 1e-5, 1e-8, 1e-5, 1e-8, 1e-8, 1e-8, 1e-5, 1e-5),
+  thr_fet    = c(1e-5, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05),
+  consistent = c(FALSE, FALSE, FALSE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE),
+  ratio_min  = c(NA, NA, NA, NA, NA, 2, NA, 2, NA),     # |coef_lm_mat| >= ratio_min x |coef_lm_fet|
+  beta_min   = c(NA, NA, NA, NA, NA, NA, 0.2, NA, 0.2)  # |coef_lm_mat| >= beta_min (SD per allele)
 )
 
 thr_fet_class <- 1e-5                                           # fetal class, all scenarios
@@ -143,20 +153,38 @@ concordant <- res$direction_lm_mat %in% c("++", "--") |         # same direction
               (single_cohort_consistent & single_cohort)
 homog      <- !is.na(res$q_pval_lm_mat) & res$q_pval_lm_mat >= 0.05
 
-classify_scen <- function(thr_mat, thr_fet, consistent) {
+classify_scen <- function(thr_mat, thr_fet, consistent, ratio_min, beta_min) {
   p_m <- res$pval_lm_mat; p_f <- res$pval_lm_fet
   cl <- ifelse(p_m < thr_mat & p_f >= thr_fet, "maternal",
                ifelse(p_m < thr_mat & p_f <  thr_fet, "both",
                       ifelse(p_m >= thr_mat & p_f < thr_fet_class, "fetal", "none")))
   if (consistent) cl[cl == "maternal" & !(concordant & homog)] <- "maternal_inconsistent"
+  # Effect size (adjusted, meta), applied after the P-value and consistency rules
+  effect_ok <- rep(TRUE, nrow(res))
+  if (!is.na(ratio_min)) effect_ok <- effect_ok & abs(res$coef_lm_mat) >= ratio_min * abs(res$coef_lm_fet)
+  if (!is.na(beta_min))  effect_ok <- effect_ok & abs(res$coef_lm_mat) >= beta_min
+  cl[cl == "maternal" & !effect_ok] <- "maternal_small_effect"
   cl
 }
 
 scen_names <- scenarios$name
 scen_cols  <- paste0("origin_", scen_names)
 for (i in seq_along(scen_names)) {
-  res[[scen_cols[i]]] <- classify_scen(scenarios$thr_mat[i], scenarios$thr_fet[i], scenarios$consistent[i])
+  res[[scen_cols[i]]] <- classify_scen(scenarios$thr_mat[i], scenarios$thr_fet[i], scenarios$consistent[i],
+                                       scenarios$ratio_min[i], scenarios$beta_min[i])
 }
+# Checks: S5 and S6 are subsets of S4; S7 and S8 are subsets of S3
+stopifnot(all(res$origin_S4_mat1e8_fet005_consist[res$origin_S5_S4_ratio2 == "maternal"] == "maternal"),
+          all(res$origin_S4_mat1e8_fet005_consist[res$origin_S6_S4_beta02 == "maternal"] == "maternal"),
+          all(res$origin_S3_fet005_consist[res$origin_S7_S3_ratio2 == "maternal"] == "maternal"),
+          all(res$origin_S3_fet005_consist[res$origin_S8_S3_beta02 == "maternal"] == "maternal"))
+# Effect sizes of the S4 true maternal mQTLs, to judge the effect rules
+s4_mat <- res$origin_S4_mat1e8_fet005_consist == "maternal"
+summary(abs(res$coef_lm_mat[s4_mat]))                           # |maternal effect|, SD per allele
+summary(abs(res$coef_lm_mat[s4_mat]) / abs(res$coef_lm_fet[s4_mat]))   # maternal / fetal ratio
+s3_mat <- res$origin_S3_fet005_consist == "maternal"
+summary(abs(res$coef_lm_mat[s3_mat]))
+summary(abs(res$coef_lm_mat[s3_mat]) / abs(res$coef_lm_fet[s3_mat]))
 table(res$origin_S0_mat1e5_fet1e5)                 # both 410, fetal 168, maternal 785, none 212
 
 #==============================================================================#----
@@ -172,6 +200,7 @@ scen_summary <- do.call(rbind, lapply(scen_names, function(s) {
              fetal            = sum(cl == "fetal"),
              none             = sum(cl == "none"),
              mat_inconsistent = sum(cl == "maternal_inconsistent"),
+             mat_small_effect = sum(cl == "maternal_small_effect"),
              n_cpg            = length(unique(tm$CpG)),
              n_snp            = length(unique(tm$snp_key)),
              n_locus          = length(unique(tm$snp_locus_mat)),
@@ -270,7 +299,7 @@ p_scen <- ggplot(scen_counts, aes(x = n, y = scenario)) +
        subtitle = "S0: maternal P < 1e-5, fetal P >= 1e-5 · S1: fetal P >= 0.05 · S2: + maternal P < 1e-8 ·\nS3 / S4: S1 / S2 + same direction in BiSC and INMA and Q P >= 0.05") +
   theme_classic() +
   theme(plot.subtitle = element_text(size = 8))
-save_plot(p_scen, file.path(dir_plots, "scenarios_counts_meta.png"), width = 9, height = 3.5)
+save_plot(p_scen, file.path(dir_plots, "scenarios_counts_meta.png"), width = 9, height = 4.5)
 
 # 4.2 B. Which of the S0 true maternal CpGs survive each scenario
 keep_long <- do.call(rbind, lapply(seq_along(scen_cols), function(i) {
@@ -333,6 +362,15 @@ p_scen_scatter <- ggplot(scen_long, aes(x = coef_lm_mat, y = coef_lm_fet, colour
   geom_hline(yintercept = 0, linetype = "dashed", colour = "grey60") +
   geom_vline(xintercept = 0, linetype = "dashed", colour = "grey60") +
   geom_point(size = 0.7, alpha = 0.7) +
+  # Effect-size rules of S5 (|maternal| = 2 x |fetal|) and S6 (|maternal| = 0.2)
+  geom_abline(data = scen_thr[!is.na(scen_thr$ratio_min), ], aes(slope = 1 / ratio_min, intercept = 0),
+              linetype = "dotted", colour = "grey30") +
+  geom_abline(data = scen_thr[!is.na(scen_thr$ratio_min), ], aes(slope = -1 / ratio_min, intercept = 0),
+              linetype = "dotted", colour = "grey30") +
+  geom_vline(data = scen_thr[!is.na(scen_thr$beta_min), ], aes(xintercept = beta_min),
+             linetype = "dotted", colour = "grey30") +
+  geom_vline(data = scen_thr[!is.na(scen_thr$beta_min), ], aes(xintercept = -beta_min),
+             linetype = "dotted", colour = "grey30") +
   facet_wrap(~ panel, ncol = 3) +
   scale_colour_manual(values = col_class, drop = FALSE, name = NULL) +
   labs(x = "Maternal effect, adjusted for fetal genotype (meta)",
@@ -340,7 +378,7 @@ p_scen_scatter <- ggplot(scen_long, aes(x = coef_lm_mat, y = coef_lm_fet, colour
        title = "Classification of the 1,575 candidates under each definition") +
   theme_classic() +
   theme(legend.position = "bottom", strip.text = element_text(size = 8))
-save_plot(p_scen_scatter, file.path(dir_plots, "scenarios_scatter_meta.png"), width = 10, height = 7)
+save_plot(p_scen_scatter, file.path(dir_plots, "scenarios_scatter_meta.png"), width = 10, height = 10)
 
 # 4.5 D. Labelled effect scatter, one page per scenario
 plot_scen_labelled <- function(s) {
@@ -378,7 +416,7 @@ p_scen_pval <- ggplot(scen_long, aes(x = mlogp_mat, y = mlogp_fet, colour = clas
        subtitle = "Dashed: maternal P threshold (vertical) and fetal P threshold (horizontal) of each scenario") +
   theme_classic() +
   theme(legend.position = "bottom", strip.text = element_text(size = 8))
-save_plot(p_scen_pval, file.path(dir_plots, "scenarios_pval_meta.png"), width = 10, height = 7)
+save_plot(p_scen_pval, file.path(dir_plots, "scenarios_pval_meta.png"), width = 10, height = 10)
 
 # 4.7 F. Labelled -log10 P scatter, one page per scenario
 plot_scen_pval_labelled <- function(s) {
@@ -397,7 +435,9 @@ plot_scen_pval_labelled <- function(s) {
          y = expression(-log[10]~P~"fetal (adjusted, meta)"),
          title = sub("\n", ": ", n_lab[s]),
          subtitle = sprintf("Maternal P < %g; fetal P >= %g%s", thr$thr_mat, thr$thr_fet,
-                            ifelse(thr$consistent, "; same direction in both cohorts, Q P >= 0.05", ""))) +
+                            paste0(ifelse(thr$consistent, "; same direction in both cohorts, Q P >= 0.05", ""),
+                                   ifelse(!is.na(thr$ratio_min), sprintf("; |maternal| >= %g x |fetal|", thr$ratio_min), ""),
+                                   ifelse(!is.na(thr$beta_min),  sprintf("; |maternal| >= %g", thr$beta_min), "")))) +
     theme_classic() +
     theme(legend.position = "bottom")
 }
