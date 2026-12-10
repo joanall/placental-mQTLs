@@ -31,7 +31,7 @@
 source("script/00_template_plot.R")
 source("script/00_functions.R")
 
-dir_out <- "results/6_Charact_meta_mQTLs/4_effect_by_mqtl_type"
+dir_out <- "results/6_Charact_Meta_mQTLs/4_effect_by_mqtl_type"
 dir.create(dir_out, recursive = TRUE, showWarnings = FALSE)
 
 #==============================================================================#----

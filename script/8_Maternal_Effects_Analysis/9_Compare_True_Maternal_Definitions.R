@@ -108,8 +108,12 @@ res$meta_direction_mat <- ifelse(mat_from_m, res$meta_direction_m, res$meta_dire
 stopifnot(!anyNA(res$meta_coef_mat))
 table(res$meta_mat_source)                         # m 1,481, mp 94
 
-# 1.4 Remove the per-subset mQTL meta-analysis columns
-res <- res[, !(colnames(res) %in% paste0("meta_", meta_stats))]
+# 1.4 Remove the per-subset mQTL meta-analysis columns, except coef and P of
+#     m, mp and cp (kept for the per-mQTL table, section 3.1)
+meta_keep <- paste0("meta_", c("coef_m", "pval_m", "coef_mp", "pval_mp", "coef_cp", "pval_cp"))
+res <- res[, !(colnames(res) %in% setdiff(paste0("meta_", meta_stats), meta_keep))]
+stopifnot(all(c(meta_keep, "log2r_mp_cp", "SEL_test", "SEL_fin") %in% colnames(res)))
+table(SEL_test = res$SEL_test, SEL_fin = res$SEL_fin)   # all candidates are SEL_test
 
 res$mlogp_mat <- -log10(res$pval_lm_mat)
 res$mlogp_fet <- -log10(res$pval_lm_fet)
@@ -126,7 +130,17 @@ scenarios <- data.frame(
 )
 
 thr_fet_class <- 1e-5                                           # fetal class, all scenarios
-concordant <- res$direction_lm_mat %in% c("++", "--")          # same direction, both cohorts
+
+# Single-cohort candidates (BiSC only, n_cohorts = 1; direction "+?" / "-?"):
+# FALSE = they cannot be "consistent" (no replication), so they are
+# maternal_inconsistent in S3/S4. They cannot reach S2/S4 anyway (maternal
+# P >= 1e-8); with TRUE, those maternal in S1 would also be maternal in S3.
+single_cohort_consistent <- FALSE
+single_cohort <- res$n_cohorts == 1
+table(single_cohort)                                            # TRUE 94
+min(res$pval_lm_mat[single_cohort])                             # best BiSC maternal P (4.2e-07)
+concordant <- res$direction_lm_mat %in% c("++", "--") |         # same direction, both cohorts
+              (single_cohort_consistent & single_cohort)
 homog      <- !is.na(res$q_pval_lm_mat) & res$q_pval_lm_mat >= 0.05
 
 classify_scen <- function(thr_mat, thr_fet, consistent) {
@@ -196,9 +210,19 @@ tab_cols <- c("mQTL", "CpG", "cpg_chr", "cpg_pos", "cpg_gene",
               "mqtl_type", "ea_key", "nea_key", "n_cohorts",
               "coef_lm_mat", "se_lm_mat", "pval_lm_mat", "direction_lm_mat", "q_pval_lm_mat", "i2_lm_mat",
               "coef_lm_fet", "se_lm_fet", "pval_lm_fet", "direction_lm_fet", "q_pval_lm_fet", "i2_lm_fet",
-              "meta_mat_source", "meta_coef_mat", "meta_pval_mat")
+              "meta_mat_source", "meta_coef_mat", "meta_pval_mat",
+              # cohort-specific mutually adjusted models (allele ea_key; INMA flipped)
+              "coef_lm_mat_bisc", "se_lm_mat_bisc", "pval_lm_mat_bisc",
+              "coef_lm_fet_bisc", "se_lm_fet_bisc", "pval_lm_fet_bisc",
+              "coef_lm_mat_inma", "se_lm_mat_inma", "pval_lm_mat_inma",
+              "coef_lm_fet_inma", "se_lm_fet_inma", "pval_lm_fet_inma",
+              # mQTL meta-analyses (GWAMA, step 5) and selection flags (script 1)
+              "meta_coef_m", "meta_pval_m", "meta_coef_mp", "meta_pval_mp",
+              "meta_coef_cp", "meta_pval_cp", "log2r_mp_cp", "SEL_test", "SEL_fin")
 print(setdiff(tab_cols, colnames(res)))            # expected: character(0); missing columns are skipped
 tab_mqtl <- res[, intersect(tab_cols, colnames(res))]
+colnames(tab_mqtl) <- sub("^meta_(coef|pval)_(m|mp|cp)$", "\\1_\\2", colnames(tab_mqtl))   # coef_mp, pval_mp, ...
+tab_mqtl$single_cohort <- res$n_cohorts == 1
 
 for (s in scen_names) {
   tab_mqtl[[s]] <- res[[paste0("origin_", s)]] == "maternal"
@@ -214,6 +238,10 @@ stopifnot(nrow(tab_mqtl) == nrow(res),
           all(colSums(tab_mqtl[, scen_names]) == scen_summary$maternal))
 colSums(tab_mqtl[, scen_names])
 table(tab_mqtl$n_scenarios)
+
+# Single-cohort candidates per scenario (maternal in S0/S1, never in S2-S4 with
+# single_cohort_consistent = FALSE)
+colSums(tab_mqtl[tab_mqtl$single_cohort, scen_names])
 
 writexl::write_xlsx(list(all_candidates = tab_mqtl,
                          maternal_any   = tab_mqtl[tab_mqtl$n_scenarios > 0, ]),

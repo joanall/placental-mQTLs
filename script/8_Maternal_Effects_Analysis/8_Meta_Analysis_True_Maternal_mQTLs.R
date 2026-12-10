@@ -154,12 +154,17 @@ res_meta$n_cohorts <- res_meta$n_cohorts_lm_mat
 res_meta$n_cohorts_lm_mat <- res_meta$n_cohorts_lm_fet <- NULL
 table(res_meta$n_cohorts)                          # 2: 1,481; 1 (BiSC only): 94
 
-# Cohort effects (INMA after the provisional flip), for the forest plots
+# Cohort effects (same effect allele as the meta-analysis, ea_key; INMA flipped
+# in section 2; SE and P unchanged by the flip), for the forest plots and tables
+stopifnot(all(c("coef_m", "se_m", "pval_m", "coef_c", "se_c", "pval_c") %in% colnames(bisc)),
+          all(c("coef_m", "se_m", "pval_m", "coef_c", "se_c", "pval_c") %in% colnames(inma)))
 cohort_cols <- data.frame(mQTL             = bisc$mQTL,
-                          coef_lm_mat_bisc = bisc$coef_m, se_lm_mat_bisc = bisc$se_m,
-                          coef_lm_fet_bisc = bisc$coef_c, se_lm_fet_bisc = bisc$se_c,
-                          coef_lm_mat_inma = inma$coef_m, se_lm_mat_inma = inma$se_m,
-                          coef_lm_fet_inma = inma$coef_c, se_lm_fet_inma = inma$se_c)
+                          coef_lm_mat_bisc = bisc$coef_m, se_lm_mat_bisc = bisc$se_m, pval_lm_mat_bisc = bisc$pval_m,
+                          coef_lm_fet_bisc = bisc$coef_c, se_lm_fet_bisc = bisc$se_c, pval_lm_fet_bisc = bisc$pval_c,
+                          coef_lm_mat_inma = inma$coef_m, se_lm_mat_inma = inma$se_m, pval_lm_mat_inma = inma$pval_m,
+                          coef_lm_fet_inma = inma$coef_c, se_lm_fet_inma = inma$se_c, pval_lm_fet_inma = inma$pval_c)
+# Check: single-cohort meta P = BiSC P (the 94 not tested in INMA)
+stopifnot(all(is.na(cohort_cols$coef_lm_mat_inma) == !inma_ok))
 res_meta <- merge(res_meta, cohort_cols, by = "mQTL")
 stopifnot(nrow(res_meta) == nrow(bisc))
 
