@@ -20,3 +20,6 @@ script/archive_code_22092026/
 script/ref_code_inma/
 archive*/
 .Rproj.user
+
+# Workflow images for the READMEs
+!images/*.png
