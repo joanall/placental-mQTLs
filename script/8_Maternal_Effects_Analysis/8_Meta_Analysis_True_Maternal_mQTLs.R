@@ -8,9 +8,7 @@
 
 # [DESCRIPTION]: Meta-analysis (GWAMA, fixed effects, inverse-variance) of the
 # mutually adjusted models of the 1,575 candidate maternal mQTLs (SEL_test) in
-# BiSC (427 pairs) and INMA (337 pairs). The definitions of true maternal are
-# compared in script 9, described in script 10 and the final one is applied in
-# script 11.
+# BiSC (427 pairs) and INMA (337 pairs). 
 #   1. Load both cohorts (same 1,575 candidates, same order)
 #   2. INMA effects are counted on the other allele (see
 #      X_Check_INMA_BiSC_True_Maternal_mQTLs.R, cor coef_m = -0.92), so they are
@@ -20,13 +18,28 @@
 #      only (n_cohorts = 1)
 #   4. Two GWAMA runs: maternal effect and fetal effect
 #   5. One table: maternal and fetal meta-analysed effects per candidate
-#
+
+# [INPUT]:Indiviual mQTLs 
+# Inma -  "results/8_Maternal_mQTLs/INMA_res_lm_cand_mat_mQTLs.rds"
+# bisc - " "results/8_Maternal_mQTLs/res_lm_cand_mat_mQTLs.rds
+# - mQTL table with genomic and effect features (script 1):
+#   results/8_Maternal_mQTLs/mqtl_meta_effect_features.rds
+
+
 # [OUTPUT]: results/8_Maternal_mQTLs/
 #   - meta_true_maternal/: GWAMA input files, file lists and outputs (.out)
 #   - meta_lm_cand_mat_mQTLs.rds: one row per candidate (1,575):
+# - NEW cOLUMNs 
 #       mQTL, CpG, snp_key, ea_key, n_cohorts (2, or 1 if only BiSC), and for
 #       the maternal (_lm_mat) and fetal (_lm_fet) effect: coef, se, pval,
 #       q_pval (heterogeneity BiSC vs INMA), i2, direction (BiSC, INMA)
+"mQTL"             "CpG"              "snp_key"          "ea_key"           "coef_lm_mat"     
+[6] "se_lm_mat"        "pval_lm_mat"      "q_pval_lm_mat"    "i2_lm_mat"        "direction_lm_mat"
+[11] "coef_lm_fet"      "se_lm_fet"        "pval_lm_fet"      "q_pval_lm_fet"    "i2_lm_fet"       
+[16] "direction_lm_fet" "n_cohorts"        "coef_lm_mat_bisc" "se_lm_mat_bisc"   "pval_lm_mat_bisc"
+[21] "coef_lm_fet_bisc" "se_lm_fet_bisc"   "pval_lm_fet_bisc" "coef_lm_mat_inma" "se_lm_mat_inma"  
+[26] "pval_lm_mat_inma" "coef_lm_fet_inma" "se_lm_fet_inma"   "pval_lm_fet_inma"
+
 
 #==============================================================================#----
 # SET UP                                                                       #----
@@ -42,8 +55,8 @@ dir.create(dir_meta, recursive = TRUE, showWarnings = FALSE)
 #==============================================================================#----
 # 1. Load data                                                                 #----
 #==============================================================================#----
-bisc     <- readRDS(file.path(dir_out, "res_lm_cand_mat_mQTLs.rds"))        # 1,575
-inma     <- readRDS(file.path(dir_out, "INMA_res_lm_cand_mat_mQTLs.rds"))   # 1,575
+bisc <- readRDS(file.path(dir_out, "res_lm_cand_mat_mQTLs.rds"))        # 1,575
+inma <- readRDS(file.path(dir_out, "INMA_res_lm_cand_mat_mQTLs.rds"))   # 1,575
 
 # Same candidates, same order
 stopifnot(!anyDuplicated(bisc$mQTL), setequal(bisc$mQTL, inma$mQTL))
@@ -81,8 +94,6 @@ nea_from_key <- function(snp_key, ea) {
   a2 <- sub(".*_", "", alleles)
   ifelse(ea == a1, a2, a1)
 }
-
-
 
 # One file per cohort and effect (m = maternal, c = fetal); mQTLs without
 # results in a cohort are left out of that cohort's file
@@ -169,8 +180,9 @@ res_meta <- merge(res_meta, cohort_cols, by = "mQTL")
 stopifnot(nrow(res_meta) == nrow(bisc))
 
 #==============================================================================#----
-# 6. Save                                                                      #----
+# 6. ADD genomic features and save                                             #----
 #==============================================================================#----
+features <- readRDS(file.path(dir_out, "mqtl_meta_effect_features.rds"))
 saveRDS(res_meta, file.path(dir_out, "meta_lm_cand_mat_mQTLs.rds"))
 
 #==============================================================================#----
