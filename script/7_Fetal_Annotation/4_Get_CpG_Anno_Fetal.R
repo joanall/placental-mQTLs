@@ -6,8 +6,8 @@
 # Created: December 2026
 #==============================================================================#
 
-# [DESCRIPTION]: CpG annotation of the suggestive maternal mQTLs (P <= 5e-8 in
-# all mothers, m, or paired mothers, mp): the same 66,735 mQTLs whose SNPs were
+# [DESCRIPTION]: CpG annotation of the suggestive fetal mQTLs (paired children
+# meta-analysis, cp, P <= 5e-8): the same 482,895 mQTLs whose SNPs were
 # annotated with FUMA (scripts 1-3). Each unique CpG is annotated once:
 #   1. EPIC annotation (IlluminaHumanMethylationEPICanno.ilm10b4.hg19):
 #      position, UCSC RefGene name and group (deduplicated), relation to
@@ -16,17 +16,18 @@
 #      - Chromatin states, 15-state model, Roadmap E091 (fetal placenta)
 #      - Placental partially methylated domains (PMDs)
 #      - Placental imprinted gDMRs (lifted over from hg38 to hg19)
-#   3. Flags: CpG in the suggestive m and / or mp mQTLs
-# No feature overlap = NA. Plots of these annotations: script 6_Descr_Anno_Maternal.
+#   3. Flag: CpG with at least one Bonferroni mQTL (P < 1.2e-14)
+# No feature overlap = NA. Same code as 4_Get_CpG_Anno_Maternal.R.
+# Plots of these annotations: script 6_Descr_Anno_Fetal.
 
 # [INPUT]:
-#   - Characterised mQTLs per meta-analysis (Step 6):
-#       results/6_Charact_Meta_mQTLs/mqtl_meta_charact_{m,mp}.rds
+#   - Characterised mQTLs, paired children (Step 6):
+#       results/6_Charact_Meta_mQTLs/mqtl_meta_charact_cp.rds
 #   - Annotation resources (from Itziar), in db/cpg_anno/:
 #       FP_15_E091.RData, PMD_placenta.RData, IR_Placenta.RData
 #   - liftOver chain db/cpg_anno/hg38ToHg19.over.chain (downloaded if missing)
 
-# [OUTPUT]: results/7_Maternal_Annotation/4_cpg_annot_maternal/cpg_annot_maternal_sug.rds
+# [OUTPUT]: results/7_Fetal_Annotation/4_cpg_annot_fetal/cpg_annot_fetal_sug.rds
 #   One row per CpG:
 #   - cpg: CpG probe ID
 #   - cpg_chr, cpg_pos: chromosome and position (hg19)
@@ -37,7 +38,7 @@
 #   - cpg_chr_state: chromatin state in fetal placenta (E091, 15-state model)
 #   - cpg_pmd: placental PMD overlapped (chr:start:end), NA if none
 #   - cpg_gdmr: placental imprinted gDMR overlapped (hg38 chr:start:end), NA if none
-#   - cpg_in_m, cpg_in_mp: CpG in the suggestive m / mp mQTLs
+#   - cpg_in_bn: CpG with at least one Bonferroni cp mQTL
 
 #==============================================================================#----
 # SET UP                                                                       #----
@@ -50,25 +51,21 @@ suppressPackageStartupMessages({
 })
 
 annot_dir <- "db/cpg_anno"
-dir_out   <- "results/7_Maternal_Annotation/4_cpg_annot_maternal"
+dir_out   <- "results/7_Fetal_Annotation/4_cpg_annot_fetal"
 dir.create(dir_out, recursive = TRUE, showWarnings = FALSE)
 
 #==============================================================================#----
 # Load data                                                                    #----
 #==============================================================================#----
-mqtl_m  <- readRDS("results/6_Charact_Meta_mQTLs/mqtl_meta_charact_m.rds") # 64,916
-mqtl_mp <- readRDS("results/6_Charact_Meta_mQTLs/mqtl_meta_charact_mp.rds") # 60,077
+mqtl_cp <- readRDS("results/6_Charact_Meta_mQTLs/mqtl_meta_charact_cp.rds") # 4832495
 
-# CpGs of the suggestive maternal mQTLs (same mQTLs as script 1)
-cpg_m  <- unique(mqtl_m$cpg[mqtl_m$pval_sug]) # 1,324
-cpg_mp <- unique(mqtl_mp$cpg[mqtl_mp$pval_sug]) # 1,195
-cpg_all <- sort(union(cpg_m, cpg_mp)) # 1,390
-length(cpg_m); length(cpg_mp); length(cpg_all)
-
-# Check: same mQTLs as the FUMA input (script 1)
-length(union(mqtl_m$mqtl[mqtl_m$pval_sug], mqtl_mp$mqtl[mqtl_mp$pval_sug]))   # 66,735
-stopifnot(!anyNA(cpg_all), all(grepl("^c[gh]", cpg_all)))
-sum(grepl("^ch", cpg_all))                         # non-CpG probes (ch.)
+# CpGs of the suggestive fetal mQTLs (same mQTLs as script 1)
+sum(mqtl_cp$pval_sug)                              # 482,895 mQTLs
+cpg_all <- sort(unique(mqtl_cp$cpg[mqtl_cp$pval_sug]))
+cpg_bn  <- unique(mqtl_cp$cpg[mqtl_cp$pval_bn])
+length(cpg_all); length(cpg_bn)                    # 7476 suggestive / 5577 Bonferroni CpGs (fetal slide: 5,577 Bonferroni)
+stopifnot(!anyNA(cpg_all), all(grepl("^c[gh]", cpg_all)), all(cpg_bn %in% cpg_all))
+sum(grepl("^ch", cpg_all))                         # 4 non-CpG probes (ch.)
 
 #==============================================================================#----
 # 1. EPIC annotation                                                           #----
@@ -96,9 +93,9 @@ cpg_annot$cpg_island_grp[cpg_annot$cpg_island %in% c("N_Shelf", "S_Shelf")] <- "
 
 table(cpg_annot$cpg_island_grp)
 # Island OpenSea   Shelf   Shore 
-# 423     709      83     175
+# 1590    4175     430    1281 
 
-sum(cpg_annot$cpg_gene == "")                      # 326 intergenic CpGs
+sum(cpg_annot$cpg_gene == "")                      # 1980 intergenic CpGs
 
 #==============================================================================#----
 # 2. Overlap with placental genomic features                                   #----
@@ -151,23 +148,22 @@ cpg_annot$cpg_gdmr <- annotate_overlap(cpg_gr, ir_gr19, ir_gr19$label)
 # Summary
 mean(!is.na(cpg_annot$cpg_chr_state))              # should be ~1 (states cover the genome)
 head(sort(table(cpg_annot$cpg_chr_state), decreasing = TRUE), 5)
-# 1_TssA 15_Quies    7_Enh   5_TxWk     4_Tx 
-# 309      288      169      151      113 
-sum(!is.na(cpg_annot$cpg_pmd))                     # 247 CpGs in a PMD
-sum(!is.na(cpg_annot$cpg_gdmr))                    # 1 CpGs in an imprinted gDMR
+# 15_Quies      7_Enh     1_TssA     5_TxWk 2_TssAFlnk 
+# 1832       1133       1103        767        673 
+
+sum(!is.na(cpg_annot$cpg_pmd))                     # 1,625 CpGs in a PMD
+sum(!is.na(cpg_annot$cpg_gdmr))                    # 9 CpGs in an imprinted gDMR
 
 #==============================================================================#----
-# 3. Set flags and save                                                        #----
+# 3. Flag and save                                                             #----
 #==============================================================================#----
-cpg_annot$cpg_in_m  <- cpg_annot$cpg %in% cpg_m
-cpg_annot$cpg_in_mp <- cpg_annot$cpg %in% cpg_mp
-table(m = cpg_annot$cpg_in_m, mp = cpg_annot$cpg_in_mp)
-#           mp
-# m       FALSE TRUE
-# FALSE     0   66
-# TRUE    195 1129
+cpg_annot$cpg_in_bn <- cpg_annot$cpg %in% cpg_bn
+table(cpg_annot$cpg_in_bn)
+# FALSE  TRUE 
+# 1899  5577 
+
 stopifnot(!anyDuplicated(cpg_annot$cpg), nrow(cpg_annot) == length(cpg_all))
-saveRDS(cpg_annot, file.path(dir_out, "cpg_annot_maternal_sug.rds"))
+saveRDS(cpg_annot, file.path(dir_out, "cpg_annot_fetal_sug.rds"))
 
 #==============================================================================#----
 # END OF SCRIPT                                                                #----
