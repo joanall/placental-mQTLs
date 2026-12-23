@@ -150,7 +150,7 @@ for (s in scen_names) {
   cpg_true <- unique(true_mat$CpG)
   cpg_cand <- setdiff(cpg_all, cpg_true)           # candidate CpGs not true maternal in s
   cat("True maternal mQTLs:", nrow(true_mat), "| CpGs:", length(cpg_true), "\n")
-
+  
   # 3.1 Enrichment against the three backgrounds
   backgrounds <- list(EPIC = epic$Name, mat = cpg_mat, cand = cpg_cand)
   enr_s <- do.call(rbind, lapply(names(backgrounds), function(bg) {
@@ -158,7 +158,7 @@ for (s in scen_names) {
           enrich_feature(cpg_true, backgrounds[[bg]], "cpg_island", bg))
   }))
   enr_list[[s]] <- data.frame(scenario = s, enr_s)
-
+  
   # 3.2 Direction of the minor allele. The maternal meta effect (meta_coef_mat)
   #     and the adjusted effect should mostly share the sign (meta_eaf_mat refers
   #     to ea_key)
@@ -167,10 +167,10 @@ for (s in scen_names) {
   true_mat$minor_sign <- ifelse(true_mat$meta_eaf_mat <= 0.5, 1, -1)
   true_mat$coef_minor <- true_mat$coef_lm_mat * true_mat$minor_sign
   true_mat$dir_minor  <- factor(ifelse(true_mat$coef_minor > 0, "Hyper", "Hypo"), levels = c("Hypo", "Hyper"))
-
+  
   # Consistency within CpG: share of SNPs of each CpG with the majority direction
   cons <- tapply(as.character(true_mat$dir_minor), true_mat$CpG, function(x) max(table(x)) / length(x))
-
+  
   # One representative SNP per CpG (lowest maternal meta P, as in script 11)
   rep_mat <- true_mat[order(true_mat$CpG, true_mat$pval_lm_mat), ]
   rep_mat <- rep_mat[!duplicated(rep_mat$CpG), ]
@@ -179,7 +179,7 @@ for (s in scen_names) {
   rep_mat$cpg_island      <- annot[rep_mat$CpG, "cpg_island"]
   rep_mat$dir_consistency <- as.numeric(cons[rep_mat$CpG])
   print(table(rep_mat$dir_minor))
-
+  
   # Tests: 50/50 (binomial), promoter vs rest and island vs rest (Fisher)
   n_hyper <- sum(rep_mat$dir_minor == "Hyper")
   dir_test_list[[s]] <- data.frame(
@@ -191,7 +191,7 @@ for (s in scen_names) {
     pval_promoter    = fisher_p(rep_mat$cpg_region == "Promoter", rep_mat$dir_minor),
     pval_island      = fisher_p(rep_mat$cpg_island == "Island",   rep_mat$dir_minor),
     n_cpg_mixed_dir  = sum(cons < 1))
-
+  
   # Hypo / hyper by gene region and island (all levels, including empty ones)
   tab_region <- table(rep_mat$cpg_region, rep_mat$dir_minor)
   tab_island <- table(rep_mat$cpg_island, rep_mat$dir_minor)
@@ -200,7 +200,7 @@ for (s in scen_names) {
                hypo = tab_region[, "Hypo"], hyper = tab_region[, "Hyper"]),
     data.frame(scenario = s, feature = "cpg_island", level = rownames(tab_island),
                hypo = tab_island[, "Hypo"], hyper = tab_island[, "Hyper"]))
-
+  
   # CpG-level table
   cpg_tab_list[[s]] <- rep_mat[, intersect(c("CpG", "cpg_gene", "cpg_region", "cpg_island", "mQTL", "snp_key",
                                              "ea_key", "meta_eaf_mat", "coef_lm_mat", "coef_minor", "dir_minor",
