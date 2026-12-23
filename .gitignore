@@ -23,3 +23,8 @@ archive*/
 
 # Workflow images for the READMEs
 !images/*.png
+
+# Exploratory and check scripts (kept on the cluster only)
+script/**/X_*
+script/**/x_*
+script/**/xx_*
