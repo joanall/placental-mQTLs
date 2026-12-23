@@ -53,16 +53,7 @@
 #                        discordant_sign (manual review), FALSE otherwise
 # - true_mat_mqtls_meta.rds: the true maternal mQTLs only (true_mat = TRUE;
 #   discordant_sign not included until reviewed)
-# - true_maternal_categories.xlsx, sheets:
-#     summary     : per category, N mQTLs, CpGs, SNPs and maternal loci, and
-#                   median pval_lm_mat and pval_lm_fet
-#     cutoffs     : N mQTLs per category with each reference cut-off (-0.3 to -0.5)
-#     true_mat    : list of true maternal mQTLs, sorted by category and pval_lm_mat
-#     discordant  : discordant_sign mQTLs for manual review, with the cohort-specific
-#                   effects and an empty review_true_mat column for the decision
-# - plots_categories/:
-#     log2r_hist_categories.png  : distribution of log2_ratio, with the cut-offs
-#     effects_categories.png     : |b_mother| vs |b_child|, coloured by category
+
 
 
 #==============================================================================#----
@@ -110,6 +101,9 @@ res$ratio_lm_fet_mat <- abs(res$coef_lm_fet) / abs(res$coef_lm_mat)
 stopifnot(all(is.finite(res$log2r_lm_fet_mat)))   # no zero effects
 
 table(res$sign_lm_fet_mat)
+# opposite     same 
+# 106     1469 
+
 summary(res$log2r_lm_fet_mat)
 
 
@@ -131,7 +125,12 @@ res$true_mat     <- res$category_mat %in% cat_true_mat
 res$true_mat[res$category_mat == "discordant_sign"] <- NA   # manual review
 
 table(res$category_mat, useNA = "ifany")
+# only_maternal        both_mat            both        both_fet discordant_sign 
+# 161             570             608             130             106 
+
 table(res$true_mat, useNA = "ifany")                         # NA = discordant_sign
+# FALSE  TRUE  <NA> 
+#   738   731   106 
 
 # Checks: categories match the rules
 same <- res$sign_lm_fet_mat == "same"
@@ -142,96 +141,13 @@ stopifnot(all(res$category_mat[!same] == "discordant_sign"),
           all(res$ratio_lm_fet_mat[same & res$category_mat == "both_fet"] > 2^cut_fet))
 
 
-#==============================================================================#----
-# 4. Summary tables                                                            #----
-#==============================================================================#----
-# 4.1 Per category: N mQTLs, CpGs, SNPs, maternal loci and median P-values
-summ_cat <- data.frame(category = cat_levels)
-summ_cat$true_mat   <- ifelse(summ_cat$category == "discordant_sign", "review",
-                              summ_cat$category %in% cat_true_mat)
-summ_cat$n_mqtl     <- sapply(cat_levels, function(k) sum(res$category_mat == k))
-summ_cat$n_cpg      <- sapply(cat_levels, function(k) length(unique(res$CpG[res$category_mat == k])))
-summ_cat$n_snp      <- sapply(cat_levels, function(k) length(unique(res$snp_key[res$category_mat == k])))
-summ_cat$n_locus    <- sapply(cat_levels, function(k) length(unique(res$snp_locus_mat[res$category_mat == k])))
-summ_cat$median_pval_lm_mat <- sapply(cat_levels, function(k) median(res$pval_lm_mat[res$category_mat == k]))
-summ_cat$median_pval_lm_fet <- sapply(cat_levels, function(k) median(res$pval_lm_fet[res$category_mat == k]))
-rownames(summ_cat) <- NULL
-stopifnot(sum(summ_cat$n_mqtl) == nrow(res))
-summ_cat
-
-# 4.2 Sensitivity: N mQTLs per category with each reference cut-off
-summ_cut <- data.frame(category = cat_levels)
-for (k in cut_mainly_ref) {
-  cat_k <- classify_mat(res$sign_lm_fet_mat, res$log2r_lm_fet_mat, k)
-  summ_cut[[paste0("cut_", k, "_child_", round(100 * 2^k, 1), "pct")]] <-
-    as.vector(table(cat_k)[cat_levels])
-}
-summ_cut
-
-# 4.3 True maternal and discordant mQTLs (lists)
-list_cols <- c("mQTL", "CpG", "cpg_gene", "snp_key", "snp_rs_mat", "snp_locus_mat",
-               "snp_gene_mat", "mqtl_type", "ea_key", "nea_key", "n_cohorts",
-               "category_mat", "coef_lm_mat", "se_lm_mat", "pval_lm_mat",
-               "direction_lm_mat", "coef_lm_fet", "se_lm_fet", "pval_lm_fet",
-               "direction_lm_fet", "log2r_lm_fet_mat", "ratio_lm_fet_mat")
-stopifnot(all(list_cols %in% colnames(res)))
-
-true_mat_meta <- res[which(res$true_mat), ]                  # TRUE only (NA excluded)
-true_mat_meta <- true_mat_meta[order(true_mat_meta$category_mat, true_mat_meta$pval_lm_mat), ]
-count_mqtls(true_mat_meta, "True maternal mQTLs", snp_col = "snp_key", cpg_col = "CpG")
-
-discordant <- res[res$category_mat == "discordant_sign", ]
-discordant <- discordant[order(discordant$pval_lm_mat), ]
-
-# Discordant: also the cohort-specific effects, and an empty column for the
-# manual decision (TRUE / FALSE)
-review_cols <- c("coef_lm_mat_bisc", "pval_lm_mat_bisc", "coef_lm_fet_bisc", "pval_lm_fet_bisc",
-                 "coef_lm_mat_inma", "pval_lm_mat_inma", "coef_lm_fet_inma", "pval_lm_fet_inma")
-stopifnot(all(review_cols %in% colnames(res)))
-
-tab_true_mat   <- true_mat_meta[, list_cols]
-tab_discordant <- discordant[, c(list_cols, review_cols)]
-tab_discordant$review_true_mat <- NA                         # to fill in manually
-tab_true_mat$category_mat   <- as.character(tab_true_mat$category_mat)
-tab_discordant$category_mat <- as.character(tab_discordant$category_mat)
-
-
-#==============================================================================#----
-# 5. Plots                                                                     #----
-#==============================================================================#----
-# 5.1 Distribution of log2_ratio (same-sign mQTLs), with the cut-offs
-p_hist <- ggplot(res[same, ], aes(x = log2r_lm_fet_mat, fill = category_mat)) +
-  geom_histogram(binwidth = 0.1, boundary = 0, colour = NA) +
-  geom_vline(xintercept = c(cut_only_mat, cut_mainly, cut_fet), linetype = "dashed", linewidth = 0.4) +
-  scale_fill_manual(values = col_category, drop = FALSE, name = "Category") +
-  labs(x = "log2(|b child| / |b mother|)", y = "Number of mQTLs",
-       subtitle = paste0("Same-sign mQTLs (n = ", sum(same), "); discordant sign: n = ", sum(!same))) +
-  theme_classic(base_size = 11)
-ggsave(file.path(dir_plots, "log2r_hist_categories.png"), p_hist, width = 7, height = 4, dpi = 300)
-
-# 5.2 |b_mother| vs |b_child|, with the ratio lines
-lim_max <- max(abs(c(res$coef_lm_mat, res$coef_lm_fet)))
-p_eff <- ggplot(res, aes(x = abs(coef_lm_mat), y = abs(coef_lm_fet), colour = category_mat)) +
-  geom_abline(slope = 2^c(cut_only_mat, cut_mainly, cut_fet), intercept = 0,
-              linetype = "dashed", linewidth = 0.3, colour = "grey40") +
-  geom_point(size = 1.2, alpha = 0.8) +
-  scale_colour_manual(values = col_category, drop = FALSE, name = "Category") +
-  coord_equal(xlim = c(0, lim_max), ylim = c(0, lim_max)) +
-  labs(x = "|b mother| (maternal effect, adjusted)", y = "|b child| (fetal effect, adjusted)") +
-  theme_classic(base_size = 11)
-ggsave(file.path(dir_plots, "effects_categories.png"), p_eff, width = 6, height = 5, dpi = 300)
 
 
 #==============================================================================#----
 # 6. Save                                                                      #----
 #==============================================================================#----
 saveRDS(res,           file.path(dir_out, "meta_lm_cand_mat_mQTLs_class.rds"))
-saveRDS(true_mat_meta, file.path(dir_out, "true_mat_mqtls_meta.rds"))
-write_xlsx(list(summary    = summ_cat,
-                cutoffs    = summ_cut,
-                true_mat   = tab_true_mat,
-                discordant = tab_discordant),
-           file.path(dir_out, "true_maternal_categories.xlsx"))
+
 
 #==============================================================================#----
 # END OF SCRIPT                                                                #----
