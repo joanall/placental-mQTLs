@@ -51,6 +51,12 @@
 #     category_mat     : discordant_sign, only_maternal, both_mat, both, both_fet
 #     true_mat         : TRUE if category_mat is in cat_true_mat, NA for
 #                        discordant_sign (manual review), FALSE otherwise
+#     pval_sug_lm_mat  : TRUE if pval_lm_mat <= 5e-8 (meta-analysed maternal
+#                        effect, adjusted for the fetal genotype)
+#     pval_sug_lm_fet  : TRUE if pval_lm_fet <= 5e-8 (meta-analysed fetal
+#                        effect, adjusted for the maternal genotype)
+#   The P-value flags do not remove any mQTL: all candidates are kept for the
+#   locus definition, and the flags are used to describe or filter later.
 # - true_mat_mqtls_meta.rds: the true maternal mQTLs only (true_mat = TRUE;
 #   discordant_sign not included until reviewed)
 
@@ -72,6 +78,9 @@ dir.create(dir_plots, recursive = TRUE, showWarnings = FALSE)
 cut_only_mat <- -1.0     # below: only_maternal (child < 50% of mother)
 cut_mainly   <- -0.4     # -1.0 to -0.4: both_mat (child 50% to 75.8%)
 cut_fet      <-  0.4     # -0.4 to 0.4: both; above: both_fet (child > 132%)
+
+# P-value threshold for the flags of the meta-analysed adjusted effects
+pval_thr <- 5e-8
 
 # Categories counted as true maternal
 cat_true_mat <- c("only_maternal", "both_mat")
@@ -102,10 +111,11 @@ stopifnot(all(is.finite(res$log2r_lm_fet_mat)))   # no zero effects
 
 table(res$sign_lm_fet_mat)
 # opposite     same 
-# 106     1469 
+#      106     1469 
 
 summary(res$log2r_lm_fet_mat)
-
+# Min.   1st Qu.    Median      Mean   3rd Qu.      Max. 
+# -10.88307  -0.83334  -0.41933  -0.69196  -0.07797   5.65058 
 
 #==============================================================================#----
 # 3. Categories                                                                #----
@@ -114,8 +124,8 @@ summary(res$log2r_lm_fet_mat)
 # between both_mat and both (cut_mainly) is an argument, for the sensitivity check
 classify_mat <- function(sign_fm, log2r, cut_mainly) {
   out <- ifelse(log2r < cut_only_mat, "only_maternal",
-         ifelse(log2r < cut_mainly,   "both_mat",
-         ifelse(log2r <= cut_fet,     "both", "both_fet")))
+                ifelse(log2r < cut_mainly,   "both_mat",
+                       ifelse(log2r <= cut_fet,     "both", "both_fet")))
   out[sign_fm == "opposite"] <- "discordant_sign"
   factor(out, levels = cat_levels)
 }
@@ -137,14 +147,34 @@ same <- res$sign_lm_fet_mat == "same"
 stopifnot(all(res$category_mat[!same] == "discordant_sign"),
           all(res$ratio_lm_fet_mat[same & res$category_mat == "only_maternal"] < 0.5),
           all(res$ratio_lm_fet_mat[same & res$category_mat == "both_mat"] >= 0.5 &
-              res$ratio_lm_fet_mat[same & res$category_mat == "both_mat"] < 2^cut_mainly),
+                res$ratio_lm_fet_mat[same & res$category_mat == "both_mat"] < 2^cut_mainly),
           all(res$ratio_lm_fet_mat[same & res$category_mat == "both_fet"] > 2^cut_fet))
 
+
+#==============================================================================#----
+# 4. P-value flags of the meta-analysed adjusted effects                       #----
+#==============================================================================#----
+# Flags only: no mQTL is removed, so all candidates are kept for the locus step
+res$pval_sug_lm_mat <- res$pval_lm_mat <= pval_thr
+res$pval_sug_lm_fet <- res$pval_lm_fet <= pval_thr
+stopifnot(!anyNA(res$pval_sug_lm_mat), !anyNA(res$pval_sug_lm_fet))
+
+table(res$pval_sug_lm_mat, useNA = "ifany")
+# FALSE  TRUE 
+# 884   691 
+
+table(res$category_mat, res$pval_sug_lm_mat, useNA = "ifany")   # flag per category
+#                  FALSE TRUE
+# only_maternal     101   60
+# both_mat          240  330
+# both              385  223
+# both_fet          130    0
+# discordant_sign    28   78
 
 
 
 #==============================================================================#----
-# 6. Save                                                                      #----
+# 5. Save                                                                      #----
 #==============================================================================#----
 saveRDS(res,           file.path(dir_out, "meta_lm_cand_mat_mQTLs_class.rds"))
 
