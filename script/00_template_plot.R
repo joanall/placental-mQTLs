@@ -99,6 +99,14 @@ col_class <- c(maternal              = col_mat,
                none                  = "#CCCCCC",
                maternal_small_effect = "#D9C3A5")   # beige: maternal by P, effect too small
 
+# Categories of candidate maternal mQTLs (Step 8 script 6): darker orange = more
+# maternal, grey = similar, light blue = more fetal, purple = opposite signs
+col_category <- c(only_maternal   = col_mat,     # orange
+                  both_mat        = "#FB9A29",   # light orange
+                  both            = "#555555",   # dark grey
+                  both_fet        = "#92C5DE",   # light blue
+                  discordant_sign = "#762A83")   # purple (review)
+
 # Definitions of true maternal (Step 8, scenarios S0-S8) - YlOrBr (S0-S6, darker
 # = stricter), tan / brown for S7-S8 (effect-size rules on S3)
 col_scenario <- c(S0 = "#FEC44F",

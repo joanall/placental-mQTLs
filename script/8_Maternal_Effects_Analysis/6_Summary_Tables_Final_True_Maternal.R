@@ -1,4 +1,31 @@
 #==============================================================================#----
+# 3. Summary per scenario                                                      #----
+#==============================================================================#----
+cpg_s0 <- unique(res$CpG[res$origin_S0_mat1e5_fet1e5 == "maternal"])
+scen_summary <- do.call(rbind, lapply(scen_names, function(s) {
+  cl <- res[[paste0("origin_", s)]]
+  tm <- res[cl == "maternal", ]
+  data.frame(scenario         = s,
+             maternal         = nrow(tm),
+             both             = sum(cl == "both"),
+             fetal            = sum(cl == "fetal"),
+             none             = sum(cl == "none"),
+             mat_inconsistent = sum(cl == "maternal_inconsistent"),
+             mat_small_effect = sum(cl == "maternal_small_effect"),
+             n_cpg            = length(unique(tm$CpG)),
+             n_snp            = length(unique(tm$snp_key)),
+             n_locus          = length(unique(tm$snp_locus_mat)),
+             n_lead           = length(unique(na.omit(tm$snp_lead_mat))),
+             cpg_from_S0      = sum(unique(tm$CpG) %in% cpg_s0))
+}))
+scen_summary
+
+
+
+
+
+
+#==============================================================================#----
 # 4. Plots to compare the scenarios                                            #----
 #==============================================================================#----
 # 4.1 A. Counts per scenario: mQTLs, CpGs and loci classified as maternal
