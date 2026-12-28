@@ -176,7 +176,7 @@ table(res$category_mat, res$pval_sug_lm_mat, useNA = "ifany")   # flag per categ
 #==============================================================================#----
 # 5. Save                                                                      #----
 #==============================================================================#----
-saveRDS(res,           file.path(dir_out, "meta_lm_cand_mat_mQTLs_class.rds"))
+saveRDS(res,file.path(dir_out, "meta_lm_cand_mat_mQTLs_class.rds"))
 
 
 #==============================================================================#----
