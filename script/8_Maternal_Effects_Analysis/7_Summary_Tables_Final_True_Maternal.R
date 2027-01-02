@@ -12,10 +12,9 @@
 #      the P-value flags of the meta-analysed adjusted effects (P <= 5e-8)
 #   2. Lists: true maternal mQTLs (one row per mQTL and one row per CpG) and
 #      discordant_sign mQTLs for the manual review
-# Categories and cut-offs are described in the header of script 6; the cut-offs
-# in SET UP must be the same as in script 6 (they are only used to check the
-# categories). The distribution of the log2 ratio with the cut-off lines is
-# plotted in a separate script.
+# Categories and cut-offs are defined in script 6; this script only reads them
+# (category_mat, true_mat). The distribution of the log2 ratio with the cut-off
+# lines is plotted in a separate script.
 
 # [INPUT]:
 # - results/8_Maternal_mQTLs/meta_lm_cand_mat_mQTLs_class.rds (script 6): all
@@ -51,37 +50,20 @@ library(writexl)
 
 dir_out <- "results/8_Maternal_mQTLs"
 
-# Cut-offs on log2_ratio = log2(|b_child| / |b_mother|), as in script 6
-cut_only_mat <- -1.0     # below: only_maternal (child < 50% of mother)
-cut_mainly   <- -0.4     # -1.0 to -0.4: both_mat (child 50% to 75.8%)
-cut_fet      <-  0.4     # -0.4 to 0.4: both; above: both_fet (child > 132%)
-
-# Categories counted as true maternal, as in script 6
-cat_true_mat <- c("only_maternal", "both_mat")
-
-cat_levels <- c("only_maternal", "both_mat", "both", "both_fet", "discordant_sign")
-
-# classify_mat(): same function as in script 6
-classify_mat <- function(sign_fm, log2r, cut_mainly) {
-  out <- ifelse(log2r < cut_only_mat, "only_maternal",
-                ifelse(log2r < cut_mainly,   "both_mat",
-                       ifelse(log2r <= cut_fet,     "both", "both_fet")))
-  out[sign_fm == "opposite"] <- "discordant_sign"
-  factor(out, levels = cat_levels)
-}
 
 
 #==============================================================================#----
 # 1. Load data                                                                 #----
 #==============================================================================#----
 res <- readRDS(file.path(dir_out, "meta_lm_cand_mat_mQTLs_class.rds"))   # 1,575
-stopifnot(nrow(res) == 1575, !anyDuplicated(res$mQTL),
-          all(levels(res$category_mat) == cat_levels),
-          !anyNA(res$pval_sug_lm_mat), !anyNA(res$pval_sug_lm_fet))
 
-# Check: the categories of script 6 match the cut-offs of this script
-stopifnot(all(classify_mat(res$sign_lm_fet_mat, res$log2r_lm_fet_mat, cut_mainly) ==
-                res$category_mat))
+# Categories and true maternal categories, as defined in script 6
+cat_levels   <- levels(res$category_mat)
+cat_true_mat <- cat_levels[cat_levels %in% res$category_mat[res$true_mat %in% TRUE]]
+cat_true_mat                                                  # only_maternal, both_mat
+
+stopifnot(nrow(res) == 1575, !anyDuplicated(res$mQTL),
+          !anyNA(res$pval_sug_lm_mat), !anyNA(res$pval_sug_lm_fet))
 
 table(res$category_mat, useNA = "ifany")
 # only_maternal        both_mat            both        both_fet discordant_sign 
@@ -126,7 +108,7 @@ stopifnot(sum(summ_cat$n_mqtl[summ_cat$category %in% cat_levels]) == nrow(res),
           all(summ_cat$n_mat_sug + summ_cat$n_mat_not_sug == summ_cat$n_mqtl),
           all(summ_cat$n_fet_sug + summ_cat$n_fet_not_sug == summ_cat$n_mqtl))
 summ_cat
-# category true_mat n_mqtl n_cpg n_snp n_locus n_lead n_mat_sug n_mat_not_sug n_fet_sug n_fet_not_sug n_mat_sug_fet_not
+#                   category true_mat n_mqtl n_cpg n_snp n_locus n_lead n_mat_sug n_mat_not_sug n_fet_sug n_fet_not_sug n_mat_sug_fet_not
 # 1   only_maternal     TRUE    161    47   136      42     43        60           101         0           161                60
 # 2        both_mat     TRUE    570    28   519      20     22       330           240        16           554               314
 # 3            both    FALSE    608    37   555      26     30       223           385        78           530               164
